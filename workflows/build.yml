@@ -1,0 +1,390 @@
+name: Build VoiceNote RU APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build VoiceNote RU
+        run: |
+          set -e
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
+
+          mkdir -p app/src/main/java/ru/voicenote/app app/src/main/assets
+
+          cat > settings.gradle.kts << 'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "VoiceNoteRU"
+          include(":app")
+          EOF
+
+          cat > build.gradle.kts << 'EOF'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+
+          cat > gradle.properties << 'EOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          EOF
+
+          cat > app/build.gradle.kts << 'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "ru.voicenote.app"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "ru.voicenote.app"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              signingConfigs {
+                  create("release") {
+                      storeFile = file("../release.keystore")
+                      storePassword = "voicenote123"
+                      keyAlias = "voicenote"
+                      keyPassword = "voicenote123"
+                  }
+              }
+
+              buildTypes {
+                  getByName("release") {
+                      isMinifyEnabled = false
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("com.google.android.material:material:1.12.0")
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+              implementation("io.github.givimad:whisper-jni:1.5.5")
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <application
+                  android:allowBackup="true"
+                  android:label="VoiceNote RU"
+                  android:theme="@style/Theme.Material3.DayNight.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/ru/voicenote/app/MainActivity.kt << 'EOF'
+          package ru.voicenote.app
+
+          import android.Manifest
+          import android.content.pm.PackageManager
+          import android.media.AudioFormat
+          import android.media.AudioRecord
+          import android.media.MediaRecorder
+          import android.os.Bundle
+          import android.view.ViewGroup
+          import android.widget.Button
+          import android.widget.LinearLayout
+          import android.widget.ScrollView
+          import android.widget.TextView
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.content.ContextCompat
+          import kotlinx.coroutines.CoroutineScope
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.launch
+          import kotlinx.coroutines.withContext
+          import java.io.File
+          import java.io.RandomAccessFile
+          import java.nio.ByteBuffer
+          import java.nio.ByteOrder
+          import java.text.SimpleDateFormat
+          import java.util.Date
+          import java.util.Locale
+          import kotlin.concurrent.thread
+
+          class MainActivity : AppCompatActivity() {
+              private lateinit var statusText: TextView
+              private lateinit var notesText: TextView
+              private lateinit var recordBtn: Button
+
+              private var isRecording = false
+              private var audioRecord: AudioRecord? = null
+              @Volatile private var recordRunning = false
+              private var currentWavFile: File? = null
+              private var recordThread: Thread? = null
+
+              private val permissionLauncher = registerForActivityResult(
+                  ActivityResultContracts.RequestPermission()
+              ) { granted ->
+                  if (granted) startRecording() else statusText.text = "Нужно разрешение на микрофон"
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(48, 80, 48, 48)
+                  }
+                  val title = TextView(this).apply {
+                      text = "VoiceNote RU"
+                      textSize = 26f
+                  }
+                  statusText = TextView(this).apply {
+                      text = "Готово к записи"
+                      textSize = 16f
+                      setPadding(0, 24, 0, 24)
+                  }
+                  recordBtn = Button(this).apply {
+                      text = "Начать запись"
+                      setOnClickListener {
+                          if (isRecording) stopRecording() else checkAndRecord()
+                      }
+                  }
+                  val scroll = ScrollView(this).apply {
+                      layoutParams = LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.MATCH_PARENT
+                      )
+                  }
+                  notesText = TextView(this).apply {
+                      text = loadNotes()
+                      textSize = 15f
+                      setPadding(0, 32, 0, 32)
+                  }
+                  scroll.addView(notesText)
+                  root.addView(title)
+                  root.addView(statusText)
+                  root.addView(recordBtn)
+                  root.addView(scroll)
+                  setContentView(root)
+              }
+
+              private fun checkAndRecord() {
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                      == PackageManager.PERMISSION_GRANTED) {
+                      startRecording()
+                  } else {
+                      permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                  }
+              }
+
+              private fun startRecording() {
+                  val file = File(filesDir, "note_${System.currentTimeMillis()}.wav")
+                  currentWavFile = file
+                  val minBuf = AudioRecord.getMinBufferSize(
+                      16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+                  )
+                  val bufferSize = maxOf(minBuf, 3200)
+                  audioRecord = AudioRecord(
+                      MediaRecorder.AudioSource.MIC,
+                      16000,
+                      AudioFormat.CHANNEL_IN_MONO,
+                      AudioFormat.ENCODING_PCM_16BIT,
+                      bufferSize
+                  )
+                  recordRunning = true
+                  audioRecord?.startRecording()
+                  isRecording = true
+                  recordBtn.text = "Остановить и расшифровать"
+                  statusText.text = "Идёт запись..."
+
+                  recordThread = thread(name = "wav-writer") {
+                      val pcm = ByteArray(bufferSize)
+                      RandomAccessFile(file, "rw").use { raf ->
+                          raf.setLength(0)
+                          raf.write(ByteArray(44))
+                          var total = 0L
+                          while (recordRunning) {
+                              val n = audioRecord?.read(pcm, 0, pcm.size) ?: -1
+                              if (n > 0) {
+                                  raf.write(pcm, 0, n)
+                                  total += n
+                              }
+                          }
+                          raf.seek(0)
+                          raf.write(buildWavHeader(total.toInt()))
+                      }
+                  }
+              }
+
+              private fun stopRecording() {
+                  recordRunning = false
+                  try { audioRecord?.stop() } catch (_: Exception) {}
+                  audioRecord?.release()
+                  audioRecord = null
+                  try { recordThread?.join(500) } catch (_: Exception) {}
+                  isRecording = false
+                  recordBtn.text = "Начать запись"
+                  statusText.text = "Расшифровка..."
+                  val wav = currentWavFile
+                  if (wav == null || !wav.exists()) {
+                      statusText.text = "Ошибка записи"
+                      return
+                  }
+                  CoroutineScope(Dispatchers.Main).launch {
+                      val text = withContext(Dispatchers.IO) {
+                          transcribeWithWhisper(wav)
+                      }
+                      statusText.text = "Готово"
+                      if (text.isNotBlank()) {
+                          val line = "${SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date())}: $text"
+                          appendNote(line)
+                          notesText.text = loadNotes()
+                      } else {
+                          statusText.text = "Готово (текст пустой или модель не загрузилась)"
+                      }
+                  }
+              }
+
+              private fun transcribeWithWhisper(wav: File): String {
+                  return try {
+                      val modelFile = File(filesDir, "ggml-tiny.bin")
+                      if (!modelFile.exists()) {
+                          assets.open("ggml-tiny.bin").use { input ->
+                              modelFile.outputStream().use { output -> input.copyTo(output) }
+                          }
+                      }
+                      val jniClass = Class.forName("io.github.givimad.whisperjni.WhisperJNI")
+                      val jni = jniClass.getDeclaredConstructor().newInstance()
+                      val initMethod = jniClass.methods.firstOrNull { it.name == "init" && it.parameterCount == 1 }
+                          ?: return ""
+                      val modelArg = if (initMethod.parameterTypes[0].name.endsWith("Path"))
+                          java.nio.file.Paths.get(modelFile.absolutePath) else modelFile.absolutePath
+                      val ctx = initMethod.invoke(jni, modelArg)
+
+                      val paramsClass = Class.forName("io.github.givimad.whisperjni.WhisperFullParams")
+                      val params = paramsClass.getDeclaredConstructor().newInstance()
+                      try {
+                          paramsClass.getField("language").set(params, "ru")
+                      } catch (_: Exception) {}
+
+                      val fullMethod = jniClass.methods.firstOrNull { it.name == "full" && it.parameterCount == 3 }
+                          ?: return ""
+                      val wavArg = if (fullMethod.parameterTypes[2].name.endsWith("Path"))
+                          java.nio.file.Paths.get(wav.absolutePath) else wav.absolutePath
+                      fullMethod.invoke(jni, ctx, params, wavArg)
+
+                      val getText = jniClass.methods.firstOrNull { it.name == "getResultText" && it.parameterCount == 1 }
+                      (getText?.invoke(jni, ctx) as? String) ?: ""
+                  } catch (e: Exception) {
+                      e.printStackTrace()
+                      ""
+                  }
+              }
+
+              private fun buildWavHeader(dataSize: Int): ByteArray {
+                  val byteRate = 16000 * 1 * 16 / 8
+                  val buf = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+                  buf.put("RIFF".toByteArray())
+                  buf.putInt(36 + dataSize)
+                  buf.put("WAVE".toByteArray())
+                  buf.put("fmt ".toByteArray())
+                  buf.putInt(16)
+                  buf.putShort(1)
+                  buf.putShort(1)
+                  buf.putInt(16000)
+                  buf.putInt(byteRate)
+                  buf.putShort(2)
+                  buf.putShort(16)
+                  buf.put("data".toByteArray())
+                  buf.putInt(dataSize)
+                  return buf.array()
+              }
+
+              private fun notesFile() = File(filesDir, "notes.txt")
+              private fun appendNote(line: String) {
+                  notesFile().appendText(line + "\n")
+              }
+              private fun loadNotes(): String {
+                  val f = notesFile()
+                  return if (f.exists()) f.readText().ifBlank { "Пока нет заметок" } else "Пока нет заметок"
+              }
+          }
+          EOF
+
+          curl -fL --retry 3 -o app/src/main/assets/ggml-tiny.bin \
+            https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin
+
+          keytool -genkeypair -v \
+            -keystore release.keystore \
+            -alias voicenote \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass voicenote123 -keypass voicenote123 \
+            -dname "CN=VoiceNote RU, OU=Dev, O=VoiceNote, L=Moscow, S=Moscow, C=RU"
+
+          gradle assembleRelease --no-daemon
+
+      - name: Publish APK to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: VoiceNote RU v1.0.${{ github.run_number }}
+          files: app/build/outputs/apk/release/app-release.apk
