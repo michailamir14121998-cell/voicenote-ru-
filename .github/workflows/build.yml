@@ -46,7 +46,7 @@ jobs:
           done
 
           if [ -n "$SDKMGR" ]; then
-            yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
+            (yes || true) | "$SDKMGR" --licenses >/dev/null 2>&1 || true
             "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
           fi
 
@@ -457,18 +457,13 @@ jobs:
             -storepass voicenote123 -keypass voicenote123 \
             -dname "CN=VoiceNote RU, OU=Dev, O=VoiceNote, L=Moscow, S=Moscow, C=RU"
 
-          if ! gradle assembleRelease --console=plain --stacktrace --no-daemon > build.log 2>&1; then
-            {
-              echo "### Короткая ошибка сборки"
-              echo '```'
-              grep -E "e: |error:|FAILURE:|What went wrong:|Execution failed|Caused by:|AAPT|SDK|License" build.log | head -n 40 || true
-              echo '```'
-              echo "### Последние 30 строк"
-              echo '```'
-              tail -n 30 build.log || true
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 1
+          set +e
+          gradle assembleRelease --console=plain --stacktrace --no-daemon 2>&1 | tee build.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo "=== ОШИБКА СБОРКИ ==="
+            exit "$status"
           fi
 
       - name: Publish APK to Releases
