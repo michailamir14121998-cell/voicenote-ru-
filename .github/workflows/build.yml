@@ -98,8 +98,8 @@ jobs:
                   applicationId = "ru.voicenote.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 4
-                  versionName = "1.3"
+                  versionCode = 6
+                  versionName = "2.1"
               }
 
               signingConfigs {
@@ -146,7 +146,6 @@ jobs:
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
               <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
               <queries>
                   <intent>
                       <action android:name="android.speech.RecognitionService" />
@@ -164,32 +163,9 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
-                  <receiver
-                      android:name=".ReminderReceiver"
-                      android:exported="false" />
-                  <receiver
-                      android:name=".NoteWidgetProvider"
-                      android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                      </intent-filter>
-                      <meta-data
-                          android:name="android.appwidget.provider"
-                          android:resource="@xml/note_widget_info" />
-                  </receiver>
+                  <receiver android:name=".ReminderReceiver" android:exported="false" />
               </application>
           </manifest>
-          EOF
-
-          cat > app/src/main/res/xml/note_widget_info.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-              android:minWidth="110dp"
-              android:minHeight="40dp"
-              android:updatePeriodMillis="86400000"
-              android:initialLayout="@android:layout/simple_list_item_1"
-              android:resizeMode="horizontal|vertical"
-              android:widgetCategory="home_screen" />
           EOF
 
           cat > app/src/main/java/ru/voicenote/app/ReminderReceiver.kt << 'EOF'
@@ -203,42 +179,14 @@ jobs:
 
           class ReminderReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
-                  val text = intent.getStringExtra("text") ?: "Напоминание о заметке"
+                  val text = intent.getStringExtra("text") ?: "Напоминание"
                   val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                   val notification = NotificationCompat.Builder(context, "voicenote_channel")
                       .setSmallIcon(android.R.drawable.ic_menu_edit)
                       .setContentTitle("VoiceNote RU")
                       .setContentText(text)
-                      .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                       .build()
                   nm.notify(System.currentTimeMillis().toInt(), notification)
-              }
-          }
-          EOF
-
-          cat > app/src/main/java/ru/voicenote/app/NoteWidgetProvider.kt << 'EOF'
-          package ru.voicenote.app
-
-          import android.app.PendingIntent
-          import android.appwidget.AppWidgetManager
-          import android.appwidget.AppWidgetProvider
-          import android.content.Context
-          import android.content.Intent
-          import android.widget.RemoteViews
-
-          class NoteWidgetProvider : AppWidgetProvider() {
-              override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-                  for (appWidgetId in appWidgetIds) {
-                      val intent = Intent(context, MainActivity::class.java)
-                      val pendingIntent = PendingIntent.getActivity(
-                          context, 0, intent,
-                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                      )
-                      val views = RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
-                      views.setTextViewText(android.R.id.text1, "VoiceNote RU — записать")
-                      views.setOnClickPendingIntent(android.R.id.text1, pendingIntent)
-                      appWidgetManager.updateAppWidget(appWidgetId, views)
-                  }
               }
           }
           EOF
@@ -262,65 +210,84 @@ jobs:
           import android.media.MediaRecorder
           import android.os.Build
           import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
           import android.speech.RecognitionListener
           import android.speech.RecognizerIntent
           import android.speech.SpeechRecognizer
           import android.text.Editable
           import android.text.TextWatcher
           import android.view.Gravity
+          import android.view.View
           import android.view.ViewGroup
-          import android.widget.Button
-          import android.widget.EditText
-          import android.widget.LinearLayout
-          import android.widget.ScrollView
-          import android.widget.TextView
+          import android.widget.*
           import androidx.activity.result.contract.ActivityResultContracts
           import androidx.appcompat.app.AppCompatActivity
-          import androidx.core.app.NotificationCompat
           import androidx.core.content.ContextCompat
-          import androidx.work.ExistingPeriodicWorkPolicy
-          import androidx.work.PeriodicWorkRequestBuilder
-          import androidx.work.WorkManager
-          import androidx.work.Worker
-          import androidx.work.WorkerParameters
           import java.io.File
           import java.text.SimpleDateFormat
-          import java.util.Calendar
-          import java.util.Date
-          import java.util.Locale
-          import java.util.concurrent.TimeUnit
+          import java.util.*
 
           class MainActivity : AppCompatActivity() {
-              private lateinit var statusText: TextView
-              private lateinit var recordBtn: Button
-              private lateinit var notesContainer: LinearLayout
-              private lateinit var searchInput: EditText
-              private lateinit var counterText: TextView
-              private lateinit var themeBtn: Button
-              private lateinit var langBtn: Button
-              private lateinit var shareBtn: Button
-              private lateinit var clearBtn: Button
+              private lateinit var content: FrameLayout
+              private lateinit var navBar: LinearLayout
+              private var tabButtons = mutableListOf<Pair<String, TextView>>()
+              private var currentTab = "notes"
 
               private var recognizer: SpeechRecognizer? = null
               private var isListening = false
-              private var query: String = ""
-              private var darkTheme = false
-              private var themeMode = "auto"
+              private var darkTheme = true
+              private var themeMode = "dark"
               private var lang = "ru-RU"
 
               private var recorder: MediaRecorder? = null
               private var currentAudioFile: File? = null
               private var player: MediaPlayer? = null
 
+              private lateinit var statusText: TextView
+              private lateinit var timerText: TextView
+              private lateinit var recordBtn: TextView
+              private lateinit var notesContainer: LinearLayout
+              private lateinit var searchInput: EditText
+              private lateinit var counterText: TextView
+
+              private val timerHandler = Handler(Looper.getMainLooper())
+              private var seconds = 0
+              private var query = ""
+              private var onlyFav = false
+
               private val audioPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-                  if (granted) startListening() else statusText.text = "Нужно разрешение на микрофон"
+                  if (granted) startListening() else statusText?.text = "Нужно разрешение на микрофон"
               }
-              private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+              // Цвета
+              private val bgDark = Color.parseColor("#0B1120")
+              private val surfaceDark = Color.parseColor("#111827")
+              private val cardDark = Color.parseColor("#1E293B")
+              private val borderDark = Color.parseColor("#334155")
+              private val accent = Color.parseColor("#3B82F6")
+              private val accent2 = Color.parseColor("#8B5CF6")
+              private val textDark = Color.parseColor("#F8FAFC")
+              private val mutedDark = Color.parseColor("#94A3B8")
+
+              private val bgLight = Color.parseColor("#F8FAFC")
+              private val surfaceLight = Color.WHITE
+              private val cardLight = Color.WHITE
+              private val borderLight = Color.parseColor("#E2E8F0")
+              private val textLight = Color.parseColor("#0F172A")
+              private val mutedLight = Color.parseColor("#64748B")
+
+              private fun bg() = if (darkTheme) bgDark else bgLight
+              private fun surface() = if (darkTheme) surfaceDark else surfaceLight
+              private fun card() = if (darkTheme) cardDark else cardLight
+              private fun border() = if (darkTheme) borderDark else borderLight
+              private fun textColor() = if (darkTheme) textDark else textLight
+              private fun muted() = if (darkTheme) mutedDark else mutedLight
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
-                  themeMode = prefs.getString("theme", "auto") ?: "auto"
+                  themeMode = prefs.getString("theme", "dark") ?: "dark"
                   lang = prefs.getString("lang", "ru-RU") ?: "ru-RU"
                   darkTheme = when (themeMode) {
                       "dark" -> true
@@ -328,86 +295,139 @@ jobs:
                       else -> resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
                               android.content.res.Configuration.UI_MODE_NIGHT_YES
                   }
-
-                  createNotificationChannel()
-                  if (Build.VERSION.SDK_INT >= 33 &&
-                      ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                      notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+                  window.statusBarColor = bg()
+                  if (Build.VERSION.SDK_INT >= 23) {
+                      window.decorView.systemUiVisibility = if (!darkTheme) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0
                   }
 
-                  scheduleDailyReminder()
-
-                  window.statusBarColor = if (darkTheme) Color.parseColor("#0B1220") else Color.parseColor("#1E3A8A")
-                  val bg = if (darkTheme) Color.parseColor("#0F172A") else Color.parseColor("#F4F6FA")
-                  val textColor = if (darkTheme) Color.WHITE else Color.parseColor("#111827")
-                  val muted = if (darkTheme) Color.parseColor("#94A3B8") else Color.parseColor("#6B7280")
-                  val cardBg = if (darkTheme) Color.parseColor("#1E293B") else Color.WHITE
-                  val border = if (darkTheme) Color.parseColor("#334155") else Color.parseColor("#E5E7EB")
+                  createNotificationChannel()
 
                   val root = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setBackgroundColor(bg)
-                      setPadding(48, 56, 48, 48)
+                      setBackgroundColor(bg())
                   }
 
-                  val topRow = LinearLayout(this).apply {
+                  // Верхняя шапка
+                  val top = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
+                      setPadding(48, 48, 48, 24)
                   }
-
-                  val title = TextView(this).apply {
-                      this.text = "VoiceNote RU"
-                      textSize = 24f
-                      setTypeface(null, Typeface.BOLD)
-                      setTextColor(textColor)
+                  val titleBox = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
                       layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                   }
-
-                  themeBtn = smallBtn(if (themeMode == "auto") "Авто" else if (darkTheme) "Тёмная" else "Светлая") {
-                      themeMode = when (themeMode) {
-                          "auto" -> "dark"
-                          "dark" -> "light"
-                          else -> "auto"
-                      }
-                      prefs.edit().putString("theme", themeMode).apply()
-                      recreate()
+                  val title = TextView(this).apply {
+                      text = "VoiceNote RU"
+                      textSize = 24f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(textColor())
                   }
-                  langBtn = smallBtn(lang.substringBefore("-")) {
-                      lang = when (lang) {
-                          "ru-RU" -> "en-US"
-                          "en-US" -> "uk-UA"
-                          "uk-UA" -> "kk-KZ"
-                          else -> "ru-RU"
-                      }
-                      prefs.edit().putString("lang", lang).apply()
-                      langBtn.text = lang.substringBefore("-")
-                      statusText.text = "Язык распознавания: $lang"
-                  }
-                  shareBtn = smallBtn("Экспорт") { shareAllNotes() }
-
-                  topRow.addView(title)
-                  topRow.addView(themeBtn)
-                  topRow.addView(langBtn)
-                  topRow.addView(shareBtn)
-
                   val subtitle = TextView(this).apply {
-                      this.text = "Голосовые заметки в текст"
+                      text = "Голосовые заметки"
                       textSize = 13f
-                      setTextColor(muted)
-                      setPadding(0, 2, 0, 12)
+                      setTextColor(muted())
+                  }
+                  titleBox.addView(title)
+                  titleBox.addView(subtitle)
+
+                  val settingsBtn = TextView(this).apply {
+                      text = "⚙"
+                      textSize = 26f
+                      setTextColor(muted())
+                      setPadding(24, 0, 0, 0)
+                      setOnClickListener { switchTab("settings") }
+                  }
+                  top.addView(titleBox)
+                  top.addView(settingsBtn)
+
+                  // Контент
+                  content = FrameLayout(this).apply {
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+                  }
+
+                  // Нижняя навигация
+                  navBar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      setBackgroundColor(surface())
+                      setPadding(24, 16, 24, 24)
+                      elevation = 12f
+                  }
+                  addTab("notes", "Заметки", navBar)
+                  addTab("record", "Запись", navBar)
+                  addTab("settings", "Настройки", navBar)
+
+                  root.addView(top)
+                  root.addView(content)
+                  root.addView(navBar)
+                  setContentView(root)
+
+                  if (SpeechRecognizer.isRecognitionAvailable(this)) {
+                      recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+                      recognizer?.setRecognitionListener(listener)
+                  }
+                  switchTab("notes")
+              }
+
+              private fun addTab(id: String, label: String, parent: LinearLayout) {
+                  val tv = TextView(this).apply {
+                      text = label
+                      textSize = 13f
+                      gravity = Gravity.CENTER
+                      setPadding(16, 14, 16, 14)
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                      setOnClickListener { switchTab(id) }
+                  }
+                  tabButtons.add(id to tv)
+                  parent.addView(tv)
+              }
+
+              private fun updateTabs() {
+                  for ((id, tv) in tabButtons) {
+                      val selected = id == currentTab
+                      tv.setTextColor(if (selected) accent else muted())
+                      tv.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+                      tv.background = GradientDrawable().apply {
+                          cornerRadius = 16f
+                          setColor(if (selected) (if (darkTheme) Color.parseColor("#1E3A8A") else Color.parseColor("#DBEAFE")) else Color.TRANSPARENT)
+                      }
+                  }
+              }
+
+              private fun switchTab(tab: String) {
+                  if (isListening) {
+                      recognizer?.stopListening()
+                      isListening = false
+                  }
+                  currentTab = tab
+                  updateTabs()
+                  content.removeAllViews()
+                  when (tab) {
+                      "notes" -> buildNotesTab()
+                      "record" -> buildRecordTab()
+                      "settings" -> buildSettingsTab()
+                  }
+              }
+
+              // ================== ЗАМЕТКИ ==================
+              private fun buildNotesTab() {
+                  val wrap = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(40, 16, 40, 16)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                   }
 
                   searchInput = EditText(this).apply {
-                      hint = "Поиск..."
+                      hint = "Поиск по заметкам..."
                       textSize = 14f
-                      setHintTextColor(muted)
-                      setTextColor(textColor)
+                      setHintTextColor(muted())
+                      setTextColor(textColor())
                       background = GradientDrawable().apply {
-                          setColor(cardBg)
-                          cornerRadius = 16f
-                          setStroke(2, border)
+                          setColor(card())
+                          cornerRadius = 20f
+                          setStroke(2, border())
                       }
-                      setPadding(24, 14, 24, 14)
+                      setPadding(32, 22, 32, 22)
                       addTextChangedListener(object : TextWatcher {
                           override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                           override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -418,270 +438,73 @@ jobs:
                       })
                   }
 
-                  statusText = TextView(this).apply {
-                      this.text = "Нажмите кнопку и говорите"
-                      textSize = 13f
-                      setTextColor(if (darkTheme) Color.parseColor("#CBD5E1") else Color.parseColor("#374151"))
-                      setPadding(0, 12, 0, 8)
-                      gravity = Gravity.CENTER_HORIZONTAL
+                  val filterRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      setPadding(0, 16, 0, 8)
                   }
-
-                  recordBtn = Button(this).apply {
-                      this.text = "Записать заметку"
-                      textSize = 17f
-                      isAllCaps = false
-                      setTextColor(Color.WHITE)
-                      background = GradientDrawable().apply {
-                          setColor(Color.parseColor("#2563EB"))
-                          cornerRadius = 26f
-                      }
-                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54))
-                      setOnClickListener {
-                          if (isListening) {
-                              recognizer?.stopListening()
-                              stopAudioRecording()
-                              statusText.text = "Останавливаю..."
-                          } else {
-                              checkPermissionAndStart()
-                          }
-                      }
-                  }
+                  val allBtn = chip("Все") { onlyFav = false; renderNotes(); }
+                  val favBtn = chip("★ Избранное") { onlyFav = true; renderNotes(); }
+                  filterRow.addView(allBtn)
+                  filterRow.addView(favBtn)
 
                   counterText = TextView(this).apply {
-                      this.text = "Заметок: 0"
+                      text = "Заметок: 0"
                       textSize = 12f
-                      setTextColor(muted)
-                      setPadding(0, 8, 0, 4)
-                  }
-
-                  clearBtn = Button(this).apply {
-                      this.text = "Очистить всё"
-                      textSize = 12f
-                      isAllCaps = false
-                      setTextColor(Color.parseColor("#F87171"))
-                      setBackgroundColor(Color.TRANSPARENT)
-                      setOnClickListener {
-                          notesFile().writeText("")
-                          renderNotes()
-                          statusText.text = "Все заметки удалены"
-                      }
+                      setTextColor(muted())
+                      setPadding(0, 8, 0, 8)
                   }
 
                   val scroll = ScrollView(this).apply {
-                      layoutParams = LinearLayout.LayoutParams(
-                          ViewGroup.LayoutParams.MATCH_PARENT,
-                          ViewGroup.LayoutParams.MATCH_PARENT
-                      )
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                   }
                   notesContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                   scroll.addView(notesContainer)
 
-                  root.addView(topRow)
-                  root.addView(subtitle)
-                  root.addView(searchInput)
-                  root.addView(recordBtn)
-                  root.addView(statusText)
-                  root.addView(counterText)
-                  root.addView(clearBtn)
-                  root.addView(scroll)
-                  setContentView(root)
+                  wrap.addView(searchInput)
+                  wrap.addView(filterRow)
+                  wrap.addView(counterText)
+                  wrap.addView(scroll)
+                  content.addView(wrap)
 
-                  langBtn.text = lang.substringBefore("-")
-
-                  if (SpeechRecognizer.isRecognitionAvailable(this)) {
-                      recognizer = SpeechRecognizer.createSpeechRecognizer(this)
-                      recognizer?.setRecognitionListener(listener)
-                  } else {
-                      statusText.text = "На этом телефоне нет службы распознавания речи"
-                      recordBtn.isEnabled = false
-                  }
                   renderNotes()
               }
 
-              private fun smallBtn(text: String, onClick: () -> Unit): Button =
-                  Button(this).apply {
+              private fun chip(text: String, onClick: () -> Unit): TextView =
+                  TextView(this).apply {
                       this.text = text
-                      textSize = 11f
-                      isAllCaps = false
-                      setTextColor(Color.WHITE)
+                      textSize = 12f
+                      setTextColor(textColor())
+                      setPadding(24, 12, 24, 12)
                       background = GradientDrawable().apply {
-                          setColor(Color.parseColor("#475569"))
-                          cornerRadius = 14f
+                          cornerRadius = 16f
+                          setColor(card())
+                          setStroke(2, border())
                       }
-                      layoutParams = LinearLayout.LayoutParams(
-                          ViewGroup.LayoutParams.WRAP_CONTENT,
-                          ViewGroup.LayoutParams.WRAP_CONTENT
-                      ).apply { setMargins(8, 0, 0, 0) }
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          setMargins(0, 0, 12, 0)
+                      }
                       setOnClickListener { onClick() }
                   }
-
-              private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-
-              private fun checkPermissionAndStart() {
-                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                      startListening()
-                  } else {
-                      audioPerm.launch(Manifest.permission.RECORD_AUDIO)
-                  }
-              }
-
-              private fun startAudioRecording(): File {
-                  val f = File(filesDir, "audio_${System.currentTimeMillis()}.m4a")
-                  currentAudioFile = f
-                  recorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
-                  recorder?.apply {
-                      setAudioSource(MediaRecorder.AudioSource.MIC)
-                      setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                      setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                      setOutputFile(f.absolutePath)
-                      prepare()
-                      start()
-                  }
-                  return f
-              }
-
-              private fun stopAudioRecording() {
-                  try { recorder?.stop() } catch (_: Exception) {}
-                  try { recorder?.release() } catch (_: Exception) {}
-                  recorder = null
-              }
-
-              private fun startListening() {
-                  if (recognizer == null) return
-                  isListening = true
-                  recordBtn.text = "Остановить"
-                  statusText.text = "Слушаю... говорите"
-                  startAudioRecording()
-
-                  val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                      putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
-                      putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                      putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                  }
-                  recognizer?.startListening(intent)
-              }
-
-              private fun resetButton() {
-                  isListening = false
-                  recordBtn.text = "Записать заметку"
-              }
-
-              private fun autoFix(text: String): String {
-                  var t = text
-                  val map = mapOf(
-                      "превет" to "привет",
-                      "чо" to "что",
-                      "щас" to "сейчас",
-                      "ваще" to "вообще",
-                      "патом" to "потом",
-                      "канеш" to "конечно",
-                      "спс" to "спасибо"
-                  )
-                  for ((k, v) in map) t = t.replace(k, v, ignoreCase = true)
-                  return t
-              }
-
-              private val listener = object : RecognitionListener {
-                  override fun onReadyForSpeech(params: Bundle?) { statusText.text = "Говорите..." }
-                  override fun onBeginningOfSpeech() {}
-                  override fun onRmsChanged(rmsdB: Float) {}
-                  override fun onBufferReceived(buffer: ByteArray?) {}
-                  override fun onEndOfSpeech() { statusText.text = "Обрабатываю..." }
-
-                  override fun onError(error: Int) {
-                      resetButton()
-                      stopAudioRecording()
-                      statusText.text = when (error) {
-                          SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Не расслышал"
-                          SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Нет связи"
-                          SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Нужно разрешение"
-                          else -> "Ошибка распознавания ($error)"
-                      }
-                  }
-
-                  override fun onResults(results: Bundle?) {
-                      resetButton()
-                      stopAudioRecording()
-                      var recognized = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
-                      if (recognized.isNullOrBlank()) {
-                          statusText.text = "Пустая запись"
-                          return
-                      }
-
-                      // Голосовые команды
-                      val lower = recognized.lowercase()
-                      if (lower.contains("удали последнюю")) {
-                          val lines = notesFile().readLines().filter { it.isNotBlank() }
-                          if (lines.isNotEmpty()) notesFile().writeText(lines.dropLast(1).joinToString("\n"))
-                          renderNotes()
-                          statusText.text = "Последняя заметка удалена"
-                          return
-                      }
-                      if (lower.contains("прочитай последнюю") || lower.contains("прочти последнюю")) {
-                          val lines = notesFile().readLines().filter { it.isNotBlank() }
-                          val lastText = lines.lastOrNull()?.split("|")?.getOrNull(3) ?: ""
-                          statusText.text = "Последняя: $lastText"
-                          return
-                      }
-                      if (lower.contains("очисти все") || lower.contains("очисти всё")) {
-                          notesFile().writeText("")
-                          renderNotes()
-                          statusText.text = "Все заметки удалены"
-                          return
-                      }
-
-                      recognized = autoFix(recognized)
-                      val audio = currentAudioFile?.absolutePath ?: ""
-                      saveNote(recognized, audio)
-                      renderNotes()
-                      statusText.text = "Готово!"
-                  }
-
-                  override fun onPartialResults(partialResults: Bundle?) {
-                      val part = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                      if (!part.isNullOrBlank()) statusText.text = part
-                  }
-                  override fun onEvent(eventType: Int, params: Bundle?) {}
-              }
-
-              private fun notesFile(): File = File(filesDir, "notes.txt")
-
-              private fun saveNote(note: String, audioPath: String) {
-                  val timeStr = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date())
-                  notesFile().appendText("0|$timeStr|$note|$audioPath\n")
-                  renderNotes()
-              }
-
-              private fun shareAllNotes() {
-                  val file = notesFile()
-                  if (!file.exists() || file.readText().isBlank()) { statusText.text = "Нет заметок"; return }
-                  val text = file.readLines().joinToString("\n") {
-                      val p = it.split("|", limit = 4)
-                      "${p.getOrNull(1)} — ${p.getOrNull(2)}"
-                  }
-                  val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                      type = "text/plain"
-                      putExtra(Intent.EXTRA_SUBJECT, "Мои заметки VoiceNote RU")
-                      putExtra(Intent.EXTRA_TEXT, text)
-                  }
-                  startActivity(Intent.createChooser(sendIntent, "Экспорт заметок"))
-              }
 
               private fun renderNotes() {
                   notesContainer.removeAllViews()
                   val file = notesFile()
                   val lines = if (file.exists()) file.readLines().filter { it.isNotBlank() } else emptyList()
-                  counterText.text = "Заметок: ${lines.size}"
+                  counterText?.text = "Заметок: ${lines.size}"
 
-                  val filtered = if (query.isBlank()) lines else lines.filter { it.lowercase().contains(query) }
+                  var filtered = lines
+                  if (query.isNotBlank()) filtered = filtered.filter { it.lowercase().contains(query) }
+                  if (onlyFav) filtered = filtered.filter { it.startsWith("1|") }
+
                   if (filtered.isEmpty()) {
                       val empty = TextView(this).apply {
-                          this.text = if (query.isBlank()) "Пока нет заметок.\nНажмите кнопку и надиктуйте первую заметку." else "Ничего не найдено"
+                          text = if (query.isBlank() && !onlyFav)
+                              "Пока нет заметок.\nНажмите «Запись» и надиктуйте первую."
+                          else "Ничего не найдено"
                           textSize = 15f
-                          setTextColor(if (darkTheme) Color.parseColor("#94A3B8") else Color.parseColor("#6B7280"))
+                          setTextColor(muted())
                           gravity = Gravity.CENTER
-                          setPadding(0, 64, 0, 64)
+                          setPadding(0, 80, 0, 80)
                       }
                       notesContainer.addView(empty)
                       return
@@ -694,88 +517,279 @@ jobs:
                       val noteText = parts.getOrNull(2) ?: line
                       val audioPath = parts.getOrNull(3) ?: ""
 
-                      val card = LinearLayout(this).apply {
+                      val cardView = LinearLayout(this).apply {
                           orientation = LinearLayout.VERTICAL
                           background = GradientDrawable().apply {
-                              setColor(if (darkTheme) Color.parseColor("#1E293B") else Color.WHITE)
-                              cornerRadius = 20f
-                              setStroke(2, if (darkTheme) Color.parseColor("#334155") else Color.parseColor("#E5E7EB"))
+                              setColor(card())
+                              cornerRadius = 24f
+                              setStroke(2, border())
                           }
-                          setPadding(28, 20, 28, 20)
+                          setPadding(32, 28, 32, 28)
                           layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                              setMargins(0, 0, 0, 16)
+                              setMargins(0, 0, 0, 20)
                           }
                       }
 
-                      val headerRow = LinearLayout(this).apply {
+                      val header = LinearLayout(this).apply {
                           orientation = LinearLayout.HORIZONTAL
                           gravity = Gravity.CENTER_VERTICAL
                       }
-
                       val timeView = TextView(this).apply {
-                          this.text = timeStr
+                          text = timeStr
                           textSize = 12f
-                          setTextColor(Color.parseColor("#38BDF8"))
+                          setTextColor(accent)
                           layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                       }
+                      val favBtn = TextView(this).apply {
+                          text = if (fav) "★" else "☆"
+                          textSize = 20f
+                          setTextColor(Color.parseColor("#FACC15"))
+                          setPadding(16, 0, 16, 0)
+                          setOnClickListener { toggleFavorite(line) }
+                      }
+                      val deleteBtn = TextView(this).apply {
+                          text = "🗑"
+                          textSize = 18f
+                          setTextColor(Color.parseColor("#F87171"))
+                          setPadding(8, 0, 0, 0)
+                          setOnClickListener { deleteNote(line) }
+                      }
+                      header.addView(timeView)
+                      header.addView(favBtn)
+                      header.addView(deleteBtn)
 
-                      val favBtn = cardBtn(if (fav) "★" else "☆", Color.parseColor("#FACC15")) { toggleFavorite(line) }
-                      val copyBtn = cardBtn("Копировать", Color.parseColor("#38BDF8")) {
+                      val textView = TextView(this).apply {
+                          text = noteText
+                          textSize = 16f
+                          setTextColor(textColor())
+                          setPadding(0, 12, 0, 0)
+                          setLineSpacing(4f, 1f)
+                      }
+
+                      val actions = LinearLayout(this).apply {
+                          orientation = LinearLayout.HORIZONTAL
+                          setPadding(0, 16, 0, 0)
+                      }
+                      if (audioPath.isNotBlank() && File(audioPath).exists()) {
+                          actions.addView(action("▶ Слушать") { playAudio(audioPath) })
+                      }
+                      actions.addView(action("Копировать") {
                           val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                           cm.setPrimaryClip(android.content.ClipData.newPlainText("note", noteText))
-                          statusText.text = "Скопировано"
-                      }
-                      val shareOneBtn = cardBtn("Поделиться", Color.parseColor("#A78BFA")) {
+                      })
+                      actions.addView(action("Поделиться") {
                           val sendIntent = Intent(Intent.ACTION_SEND).apply {
                               type = "text/plain"
                               putExtra(Intent.EXTRA_TEXT, noteText)
                           }
-                          startActivity(Intent.createChooser(sendIntent, "Поделиться заметкой"))
-                      }
-                      val deleteBtn = cardBtn("Удалить", Color.parseColor("#F87171")) { deleteNote(line) }
+                          startActivity(Intent.createChooser(sendIntent, "Поделиться"))
+                      })
+                      actions.addView(action("Напомнить") { pickReminderTime(noteText) })
 
-                      headerRow.addView(timeView)
-                      headerRow.addView(favBtn)
-                      headerRow.addView(copyBtn)
-                      headerRow.addView(shareOneBtn)
-                      headerRow.addView(deleteBtn)
-
-                      val textView = TextView(this).apply {
-                          this.text = noteText
-                          textSize = 16f
-                          setTextColor(if (darkTheme) Color.WHITE else Color.parseColor("#111827"))
-                          setPadding(0, 8, 0, 0)
-                      }
-
-                      card.addView(headerRow)
-                      card.addView(textView)
-
-                      if (audioPath.isNotBlank() && File(audioPath).exists()) {
-                          val listenBtn = cardBtn("Слушать запись", Color.parseColor("#22D3EE")) { playAudio(audioPath) }
-                          val remindBtn = cardBtn("Напомнить", Color.parseColor("#F59E0B")) { pickReminderTime(noteText) }
-                          val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                          row.addView(listenBtn)
-                          row.addView(remindBtn)
-                          card.addView(row)
-                      } else {
-                          val remindBtn = cardBtn("Напомнить", Color.parseColor("#F59E0B")) { pickReminderTime(noteText) }
-                          card.addView(remindBtn)
-                      }
-
-                      notesContainer.addView(card)
+                      cardView.addView(header)
+                      cardView.addView(textView)
+                      cardView.addView(actions)
+                      notesContainer.addView(cardView)
                   }
               }
 
-              private fun cardBtn(text: String, color: Int, onClick: () -> Unit): Button =
-                  Button(this).apply {
+              private fun action(text: String, onClick: () -> Unit): TextView =
+                  TextView(this).apply {
                       this.text = text
-                      textSize = 11f
-                      isAllCaps = false
-                      setTextColor(color)
-                      setBackgroundColor(Color.TRANSPARENT)
-                      setPadding(6, 0, 6, 0)
+                      textSize = 12f
+                      setTextColor(accent)
+                      setPadding(0, 0, 20, 0)
                       setOnClickListener { onClick() }
                   }
+
+              private fun toggleFavorite(lineToToggle: String) {
+                  val file = notesFile()
+                  if (!file.exists()) return
+                  val updated = file.readLines().map { line ->
+                      if (line == lineToToggle) {
+                          val parts = line.split("|", limit = 4)
+                          val fav = parts.getOrNull(0) == "1"
+                          "${if (fav) "0" else "1"}|${parts.getOrNull(1) ?: ""}|${parts.getOrNull(2) ?: ""}|${parts.getOrNull(3) ?: ""}"
+                      } else line
+                  }
+                  file.writeText(updated.filter { it.isNotBlank() }.joinToString("\n") + "\n")
+                  renderNotes()
+              }
+
+              private fun deleteNote(lineToDelete: String) {
+                  val file = notesFile()
+                  if (!file.exists()) return
+                  val remaining = file.readLines().filter { it != lineToDelete && it.isNotBlank() }
+                  file.writeText(if (remaining.isEmpty()) "" else remaining.joinToString("\n") + "\n")
+                  renderNotes()
+              }
+
+              private fun notesFile(): File = File(filesDir, "notes.txt")
+
+              // ================== ЗАПИСЬ ==================
+              private fun buildRecordTab() {
+                  val wrap = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER
+                      setPadding(40, 40, 40, 40)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                  }
+
+                  timerText = TextView(this).apply {
+                      text = "00:00"
+                      textSize = 42f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(textColor())
+                  }
+
+                  statusText = TextView(this).apply {
+                      text = "Нажмите кнопку и говорите"
+                      textSize = 14f
+                      setTextColor(muted())
+                      setPadding(0, 12, 0, 48)
+                      gravity = Gravity.CENTER
+                  }
+
+                  recordBtn = TextView(this).apply {
+                      text = "🎤"
+                      textSize = 48f
+                      gravity = Gravity.CENTER
+                      background = GradientDrawable().apply {
+                          shape = GradientDrawable.OVAL
+                          colors = intArrayOf(accent, accent2)
+                          gradientType = GradientDrawable.LINEAR_GRADIENT
+                          orientation = GradientDrawable.Orientation.TL_BR
+                      }
+                      layoutParams = LinearLayout.LayoutParams(dp(180), dp(180))
+                      elevation = 16f
+                      setOnClickListener {
+                          if (isListening) stopListening() else startListening()
+                      }
+                  }
+
+                  val hint = TextView(this).apply {
+                      text = "Нажмите, чтобы начать запись.\nРечь автоматически превратится в текст."
+                      textSize = 13f
+                      setTextColor(muted())
+                      gravity = Gravity.CENTER
+                      setPadding(0, 48, 0, 0)
+                  }
+
+                  wrap.addView(timerText)
+                  wrap.addView(statusText)
+                  wrap.addView(recordBtn)
+                  wrap.addView(hint)
+                  content.addView(wrap)
+              }
+
+              private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+              private fun startListening() {
+                  if (recognizer == null) {
+                      statusText?.text = "На этом телефоне нет службы распознавания речи"
+                      return
+                  }
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      audioPerm.launch(Manifest.permission.RECORD_AUDIO)
+                      return
+                  }
+                  isListening = true
+                  statusText?.text = "Слушаю... говорите"
+                  startTimer()
+                  startAudioRecording()
+                  val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+                      putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                      putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                  }
+                  recognizer?.startListening(intent)
+              }
+
+              private fun stopListening() {
+                  recognizer?.stopListening()
+                  isListening = false
+                  stopTimer()
+                  stopAudioRecording()
+                  statusText?.text = "Останавливаю..."
+              }
+
+              private fun startTimer() {
+                  seconds = 0
+                  timerHandler.post(object : Runnable {
+                      override fun run() {
+                          if (isListening) {
+                              timerText?.text = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60, seconds % 60)
+                              seconds++
+                              timerHandler.postDelayed(this, 1000)
+                          }
+                      }
+                  })
+              }
+
+              private fun stopTimer() {
+                  timerHandler.removeCallbacksAndMessages(null)
+              }
+
+              private fun startAudioRecording() {
+                  try {
+                      val f = File(filesDir, "audio_${System.currentTimeMillis()}.m4a")
+                      currentAudioFile = f
+                      recorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
+                      recorder?.apply {
+                          setAudioSource(MediaRecorder.AudioSource.MIC)
+                          setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                          setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                          setOutputFile(f.absolutePath)
+                          prepare()
+                          start()
+                      }
+                  } catch (_: Exception) {}
+              }
+
+              private fun stopAudioRecording() {
+                  try { recorder?.stop() } catch (_: Exception) {}
+                  try { recorder?.release() } catch (_: Exception) {}
+                  recorder = null
+              }
+
+              private val listener = object : RecognitionListener {
+                  override fun onReadyForSpeech(params: Bundle?) { statusText?.text = "Говорите..." }
+                  override fun onBeginningOfSpeech() {}
+                  override fun onRmsChanged(rmsdB: Float) {}
+                  override fun onBufferReceived(buffer: ByteArray?) {}
+                  override fun onEndOfSpeech() { statusText?.text = "Обрабатываю..." }
+                  override fun onError(error: Int) {
+                      isListening = false
+                      stopTimer()
+                      stopAudioRecording()
+                      statusText?.text = when (error) {
+                          SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Не расслышал"
+                          SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Нет связи"
+                          SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Нужно разрешение"
+                          else -> "Ошибка распознавания ($error)"
+                      }
+                  }
+                  override fun onResults(results: Bundle?) {
+                      isListening = false
+                      stopTimer()
+                      stopAudioRecording()
+                      val recognized = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
+                      if (recognized.isNullOrBlank()) {
+                          statusText?.text = "Пустая запись"
+                          return
+                      }
+                      val timeStr = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date())
+                      notesFile().appendText("0|$timeStr|$recognized|${currentAudioFile?.absolutePath ?: ""}\n")
+                      statusText?.text = "Готово!"
+                      switchTab("notes")
+                  }
+                  override fun onPartialResults(partialResults: Bundle?) {
+                      val part = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                      if (!part.isNullOrBlank()) statusText?.text = part
+                  }
+                  override fun onEvent(eventType: Int, params: Bundle?) {}
+              }
 
               private fun playAudio(path: String) {
                   try {
@@ -785,10 +799,7 @@ jobs:
                           prepare()
                           start()
                       }
-                      statusText.text = "Воспроизведение..."
-                  } catch (e: Exception) {
-                      statusText.text = "Не удалось воспроизвести"
-                  }
+                  } catch (_: Exception) {}
               }
 
               private fun pickReminderTime(noteText: String) {
@@ -807,34 +818,87 @@ jobs:
                       )
                       val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
                       am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, target.timeInMillis, pi)
-                      statusText.text = "Напоминание на ${hour}:${String.format("%02d", minute)}"
                   }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), true).show()
               }
 
-              private fun toggleFavorite(lineToToggle: String) {
-                  val file = notesFile()
-                  if (!file.exists()) return
-                  val updated = file.readLines().map { line ->
-                      if (line == lineToToggle) {
-                          val parts = line.split("|", limit = 4)
-                          val fav = parts.getOrNull(0) == "1"
-                          val timeStr = parts.getOrNull(1) ?: ""
-                          val noteText = parts.getOrNull(2) ?: ""
-                          val audio = parts.getOrNull(3) ?: ""
-                          "${if (fav) "0" else "1"}|$timeStr|$noteText|$audio"
-                      } else line
+              // ================== НАСТРОЙКИ ==================
+              private fun buildSettingsTab() {
+                  val wrap = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(40, 16, 40, 16)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                   }
-                  file.writeText(updated.filter { it.isNotBlank() }.joinToString("\n") + "\n")
-                  renderNotes()
+
+                  val header = TextView(this).apply {
+                      text = "Настройки"
+                      textSize = 22f
+                      setTypeface(null, Typeface.BOLD)
+                      setTextColor(textColor())
+                      setPadding(0, 0, 0, 24)
+                  }
+
+                  wrap.addView(header)
+
+                  wrap.addView(settingRow(
+                      "Тема",
+                      when (themeMode) { "auto" -> "Авто"; "dark" -> "Тёмная"; else -> "Светлая" }
+                  ) {
+                      themeMode = when (themeMode) { "auto" -> "dark"; "dark" -> "light"; else -> "auto" }
+                      getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("theme", themeMode).apply()
+                      recreate()
+                  })
+
+                  wrap.addView(settingRow("Язык распознавания", lang) {
+                      lang = when (lang) { "ru-RU" -> "en-US"; "en-US" -> "uk-UA"; "uk-UA" -> "kk-KZ"; else -> "ru-RU" }
+                      getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("lang", lang).apply()
+                      recreate()
+                  })
+
+                  wrap.addView(settingRow("Очистить все заметки", "") {
+                      notesFile().writeText("")
+                      renderNotes()
+                      switchTab("notes")
+                  })
+
+                  val about = TextView(this).apply {
+                      text = "VoiceNote RU v2.1\nГолосовые заметки с распознаванием речи.\nВсе данные хранятся на устройстве."
+                      textSize = 13f
+                      setTextColor(muted())
+                      setPadding(0, 32, 0, 0)
+                  }
+                  wrap.addView(about)
+                  content.addView(wrap)
               }
 
-              private fun deleteNote(lineToDelete: String) {
-                  val file = notesFile()
-                  if (!file.exists()) return
-                  val remaining = file.readLines().filter { it != lineToDelete && it.isNotBlank() }
-                  file.writeText(if (remaining.isEmpty()) "" else remaining.joinToString("\n") + "\n")
-                  renderNotes()
-                  statusText.text = "Заметка удалена"
+              private fun settingRow(title: String, value: String, onClick: () -> Unit): LinearLayout {
+                  val row = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      background = GradientDrawable().apply {
+                          setColor(card())
+                          cornerRadius = 20f
+                          setStroke(2, border())
+                      }
+                      setPadding(32, 28, 32, 28)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          setMargins(0, 0, 0, 16)
+                      }
+                      setOnClickListener { onClick() }
+                  }
+                  val t = TextView(this).apply {
+                      text = title
+                      textSize = 15f
+                      setTextColor(textColor())
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+                  val v = TextView(this).apply {
+                      text = value
+                      textSize = 13f
+                      setTextColor(muted())
+                  }
+                  row.addView(t)
+                  row.addView(v)
+                  return row
               }
 
               private fun createNotificationChannel() {
@@ -844,30 +908,10 @@ jobs:
                   }
               }
 
-              private fun scheduleDailyReminder() {
-                  val request = PeriodicWorkRequestBuilder<DailyReminderWorker>(1, TimeUnit.DAYS).build()
-                  WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-                      "daily_reminder", ExistingPeriodicWorkPolicy.KEEP, request
-                  )
-              }
-
               override fun onDestroy() {
                   recognizer?.destroy()
                   try { player?.release() } catch (_: Exception) {}
                   super.onDestroy()
-              }
-          }
-
-          class DailyReminderWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
-              override fun doWork(): Result {
-                  val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                  val notif = NotificationCompat.Builder(applicationContext, "voicenote_channel")
-                      .setSmallIcon(android.R.drawable.ic_menu_edit)
-                      .setContentTitle("VoiceNote RU")
-                      .setContentText("Не забудьте записать голосовую заметку!")
-                      .build()
-                  nm.notify(999, notif)
-                  return Result.success()
               }
           }
           EOF
@@ -894,6 +938,6 @@ jobs:
       - name: Publish APK to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.${{ github.run_number }}
-          name: VoiceNote RU v1.3.${{ github.run_number }}
+          tag_name: v2.1.${{ github.run_number }}
+          name: VoiceNote RU v2.1.${{ github.run_number }}
           files: app/build/outputs/apk/release/app-release.apk
