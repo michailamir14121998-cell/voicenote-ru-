@@ -218,19 +218,19 @@ jobs:
                   }
 
                   val title = TextView(this).apply {
-                      text = "VoiceNote RU"
+                      this.text = "VoiceNote RU"
                       textSize = 28f
                       setTextColor(Color.parseColor("#111827"))
                   }
                   val subtitle = TextView(this).apply {
-                      text = "Голосовые заметки в текст"
+                      this.text = "Голосовые заметки в текст"
                       textSize = 15f
                       setTextColor(Color.parseColor("#6B7280"))
                       setPadding(0, 4, 0, 32)
                   }
 
                   statusText = TextView(this).apply {
-                      text = "Нажмите кнопку и говорите"
+                      this.text = "Нажмите кнопку и говорите"
                       textSize = 15f
                       setTextColor(Color.parseColor("#374151"))
                       setPadding(0, 24, 0, 24)
@@ -238,7 +238,7 @@ jobs:
                   }
 
                   recordBtn = Button(this).apply {
-                      text = "Записать заметку"
+                      this.text = "Записать заметку"
                       textSize = 18f
                       isAllCaps = false
                       setTextColor(Color.WHITE)
@@ -347,15 +347,15 @@ jobs:
 
                   override fun onResults(results: Bundle?) {
                       resetButton()
-                      val text = results
+                      val recognized = results
                           ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                           ?.firstOrNull()
                           ?.trim()
-                      if (text.isNullOrBlank()) {
+                      if (recognized.isNullOrBlank()) {
                           statusText.text = "Пустая запись, попробуйте снова"
                           return
                       }
-                      saveNote(text)
+                      saveNote(recognized)
                       renderNotes()
                       statusText.text = "Готово! Заметка сохранена"
                   }
@@ -374,9 +374,9 @@ jobs:
 
               private fun notesFile(): File = File(filesDir, "notes.txt")
 
-              private fun saveNote(text: String) {
-                  val time = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date())
-                  notesFile().appendText("$time|$text\n")
+              private fun saveNote(note: String) {
+                  val timeStr = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date())
+                  notesFile().appendText("$timeStr|$note\n")
               }
 
               private fun renderNotes() {
@@ -386,7 +386,7 @@ jobs:
 
                   if (lines.isEmpty()) {
                       val empty = TextView(this).apply {
-                          text = "Пока нет заметок.\nНажмите кнопку и надиктуйте первую заметку."
+                          this.text = "Пока нет заметок.\nНажмите кнопку и надиктуйте первую заметку."
                           textSize = 15f
                           setTextColor(Color.parseColor("#6B7280"))
                           gravity = Gravity.CENTER
@@ -398,8 +398,8 @@ jobs:
 
                   for (line in lines.reversed()) {
                       val parts = line.split("|", limit = 2)
-                      val time = parts.getOrNull(0) ?: ""
-                      val text = parts.getOrNull(1) ?: line
+                      val timeStr = parts.getOrNull(0) ?: ""
+                      val noteText = parts.getOrNull(1) ?: line
 
                       val card = LinearLayout(this).apply {
                           orientation = LinearLayout.VERTICAL
@@ -418,13 +418,13 @@ jobs:
                       }
 
                       val timeView = TextView(this).apply {
-                          text = time
+                          this.text = timeStr
                           textSize = 12f
                           setTextColor(Color.parseColor("#2563EB"))
                       }
 
                       val textView = TextView(this).apply {
-                          text = text
+                          this.text = noteText
                           textSize = 16f
                           setTextColor(Color.parseColor("#111827"))
                           setPadding(0, 8, 0, 0)
