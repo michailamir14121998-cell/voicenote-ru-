@@ -28,25 +28,44 @@ jobs:
       - name: Build APK
         run: |
           set -e
-          echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > local.properties
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_HOME="$SDK"
+          export ANDROID_SDK_ROOT="$SDK"
+          echo "sdk.dir=$SDK" > local.properties
+
+          SDKMGR=""
+          for candidate in \
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" \
+            "$SDK/cmdline-tools/bin/sdkmanager" \
+            "$SDK/tools/bin/sdkmanager" \
+            "$(command -v sdkmanager || true)"; do
+            if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+              SDKMGR="$candidate"
+              break
+            fi
+          done
+
+          if [ -n "$SDKMGR" ]; then
+            yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
+            "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
+          fi
 
           mkdir -p app/src/main/java/ru/voicenote/app
 
           cat > settings.gradle.kts << 'EOF'
           pluginManagement {
-          repositories {
-          google()
-          mavenCentral()
-          gradlePluginPortal()
-          }
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
           }
           dependencyResolutionManagement {
-          repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-          repositories {
-          google()
-          mavenCentral()
-          }
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
           }
           rootProject.name = "VoiceNoteRU"
           include(":app")
@@ -54,8 +73,8 @@ jobs:
 
           cat > build.gradle.kts << 'EOF'
           plugins {
-          id("com.android.application") version "8.5.2" apply false
-          id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
           }
           EOF
 
@@ -67,76 +86,77 @@ jobs:
 
           cat > app/build.gradle.kts << 'EOF'
           plugins {
-          id("com.android.application")
-          id("org.jetbrains.kotlin.android")
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
           }
 
           android {
-          namespace = "ru.voicenote.app"
-          compileSdk = 34
+              namespace = "ru.voicenote.app"
+              compileSdk = 34
+              buildToolsVersion = "34.0.0"
 
-          defaultConfig {
-          applicationId = "ru.voicenote.app"
-          minSdk = 26
-          targetSdk = 34
-          versionCode = 1
-          versionName = "1.0"
-          }
+              defaultConfig {
+                  applicationId = "ru.voicenote.app"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
 
-          signingConfigs {
-          create("release") {
-          storeFile = file("../release.keystore")
-          storePassword = "voicenote123"
-          keyAlias = "voicenote"
-          keyPassword = "voicenote123"
-          }
-          }
+              signingConfigs {
+                  create("release") {
+                      storeFile = file("../release.keystore")
+                      storePassword = "voicenote123"
+                      keyAlias = "voicenote"
+                      keyPassword = "voicenote123"
+                  }
+              }
 
-          buildTypes {
-          getByName("release") {
-          isMinifyEnabled = false
-          signingConfig = signingConfigs.getByName("release")
-          }
-          }
+              buildTypes {
+                  getByName("release") {
+                      isMinifyEnabled = false
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+              }
 
-          compileOptions {
-          sourceCompatibility = JavaVersion.VERSION_17
-          targetCompatibility = JavaVersion.VERSION_17
-          }
-          kotlinOptions {
-          jvmTarget = "17"
-          }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
           }
 
           dependencies {
-          implementation("androidx.core:core-ktx:1.13.1")
-          implementation("androidx.appcompat:appcompat:1.7.0")
-          implementation("com.google.android.material:material:1.12.0")
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("com.google.android.material:material:1.12.0")
           }
           EOF
 
           cat > app/src/main/AndroidManifest.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-          <uses-permission android:name="android.permission.RECORD_AUDIO" />
-          <queries>
-          <intent>
-          <action android:name="android.speech.RecognitionService" />
-          </intent>
-          </queries>
-          <application
-          android:allowBackup="true"
-          android:label="VoiceNote RU"
-          android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
-          <activity
-          android:name=".MainActivity"
-          android:exported="true">
-          <intent-filter>
-          <action android:name="android.intent.action.MAIN" />
-          <category android:name="android.intent.category.LAUNCHER" />
-          </intent-filter>
-          </activity>
-          </application>
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <queries>
+                  <intent>
+                      <action android:name="android.speech.RecognitionService" />
+                  </intent>
+              </queries>
+              <application
+                  android:allowBackup="true"
+                  android:label="VoiceNote RU"
+                  android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
           </manifest>
           EOF
 
@@ -167,279 +187,289 @@ jobs:
           import java.util.Locale
 
           class MainActivity : AppCompatActivity() {
-          private lateinit var statusText: TextView
-          private lateinit var recordBtn: Button
-          private lateinit var notesContainer: LinearLayout
-          private var recognizer: SpeechRecognizer? = null
-          private var isListening = false
+              private lateinit var statusText: TextView
+              private lateinit var recordBtn: Button
+              private lateinit var notesContainer: LinearLayout
+              private var recognizer: SpeechRecognizer? = null
+              private var isListening = false
 
-          private val permCode = 100
+              private val permCode = 100
 
-          override fun onCreate(savedInstanceState: Bundle?) {
-          super.onCreate(savedInstanceState)
-          window.statusBarColor = Color.parseColor("#1E3A8A")
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  window.statusBarColor = Color.parseColor("#1E3A8A")
 
-          val root = LinearLayout(this).apply {
-          orientation = LinearLayout.VERTICAL
-          setBackgroundColor(Color.parseColor("#F4F6FA"))
-          setPadding(48, 64, 48, 48)
-          }
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundColor(Color.parseColor("#F4F6FA"))
+                      setPadding(48, 64, 48, 48)
+                  }
 
-          val title = TextView(this).apply {
-          text = "VoiceNote RU"
-          textSize = 28f
-          setTextColor(Color.parseColor("#111827"))
-          }
-          val subtitle = TextView(this).apply {
-          text = "Голосовые заметки в текст"
-          textSize = 15f
-          setTextColor(Color.parseColor("#6B7280"))
-          setPadding(0, 4, 0, 32)
-          }
+                  val title = TextView(this).apply {
+                      text = "VoiceNote RU"
+                      textSize = 28f
+                      setTextColor(Color.parseColor("#111827"))
+                  }
+                  val subtitle = TextView(this).apply {
+                      text = "Голосовые заметки в текст"
+                      textSize = 15f
+                      setTextColor(Color.parseColor("#6B7280"))
+                      setPadding(0, 4, 0, 32)
+                  }
 
-          recordBtn = Button(this).apply {
-          text = "🎤  Записать заметку"
-          textSize = 18f
-          isAllCaps = false
-          setTextColor(Color.WHITE)
-          background = GradientDrawable().apply {
-          setColor(Color.parseColor("#2563EB"))
-          cornerRadius = 28f
-          }
-          layoutParams = LinearLayout.LayoutParams(
-          ViewGroup.LayoutParams.MATCH_PARENT,
-          dp(58)
-          )
-          setOnClickListener {
-          if (isListening) {
-          recognizer?.stopListening()
-          statusText.text = "Останавливаю..."
-          } else {
-          checkPermissionAndStart()
-          }
-          }
-          }
+                  statusText = TextView(this).apply {
+                      text = "Нажмите кнопку и говорите"
+                      textSize = 15f
+                      setTextColor(Color.parseColor("#374151"))
+                      setPadding(0, 24, 0, 24)
+                      gravity = Gravity.CENTER_HORIZONTAL
+                  }
 
-          statusText = TextView(this).apply {
-          text = "Нажмите кнопку и говорите"
-          textSize = 15f
-          setTextColor(Color.parseColor("#374151"))
-          setPadding(0, 24, 0, 24)
-          gravity = Gravity.CENTER_HORIZONTAL
-          }
+                  recordBtn = Button(this).apply {
+                      text = "🎤  Записать заметку"
+                      textSize = 18f
+                      isAllCaps = false
+                      setTextColor(Color.WHITE)
+                      background = GradientDrawable().apply {
+                          setColor(Color.parseColor("#2563EB"))
+                          cornerRadius = 28f
+                      }
+                      layoutParams = LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          dp(58)
+                      )
+                      setOnClickListener {
+                          if (isListening) {
+                              recognizer?.stopListening()
+                              statusText.text = "Останавливаю..."
+                          } else {
+                              checkPermissionAndStart()
+                          }
+                      }
+                  }
 
-          val scroll = ScrollView(this).apply {
-          layoutParams = LinearLayout.LayoutParams(
-          ViewGroup.LayoutParams.MATCH_PARENT,
-          ViewGroup.LayoutParams.MATCH_PARENT
-          )
-          }
-          notesContainer = LinearLayout(this).apply {
-          orientation = LinearLayout.VERTICAL
-          }
-          scroll.addView(notesContainer)
+                  val scroll = ScrollView(this).apply {
+                      layoutParams = LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.MATCH_PARENT
+                      )
+                  }
+                  notesContainer = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                  }
+                  scroll.addView(notesContainer)
 
-          root.addView(title)
-          root.addView(subtitle)
-          root.addView(recordBtn)
-          root.addView(statusText)
-          root.addView(scroll)
-          setContentView(root)
+                  root.addView(title)
+                  root.addView(subtitle)
+                  root.addView(recordBtn)
+                  root.addView(statusText)
+                  root.addView(scroll)
+                  setContentView(root)
 
-          if (SpeechRecognizer.isRecognitionAvailable(this)) {
-          recognizer = SpeechRecognizer.createSpeechRecognizer(this)
-          recognizer?.setRecognitionListener(listener)
-          } else {
-          statusText.text = "На этом телефоне нет службы распознавания речи"
-          recordBtn.isEnabled = false
-          }
+                  if (SpeechRecognizer.isRecognitionAvailable(this)) {
+                      recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+                      recognizer?.setRecognitionListener(listener)
+                  } else {
+                      statusText.text = "На этом телефоне нет службы распознавания речи"
+                      recordBtn.isEnabled = false
+                  }
 
-          renderNotes()
-          }
+                  renderNotes()
+              }
 
-          private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+              private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-          private fun checkPermissionAndStart() {
-          if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-          == PackageManager.PERMISSION_GRANTED) {
-          startListening()
-          } else {
-          ActivityCompat.requestPermissions(
-          this,
-          arrayOf(Manifest.permission.RECORD_AUDIO),
-          permCode
-          )
-          }
-          }
+              private fun checkPermissionAndStart() {
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                      == PackageManager.PERMISSION_GRANTED) {
+                      startListening()
+                  } else {
+                      ActivityCompat.requestPermissions(
+                          this,
+                          arrayOf(Manifest.permission.RECORD_AUDIO),
+                          permCode
+                      )
+                  }
+              }
 
-          override fun onRequestPermissionsResult(
-          requestCode: Int,
-          permissions: Array<out String>,
-          grantResults: IntArray
-          ) {
-          super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-          if (requestCode == permCode &&
-          grantResults.isNotEmpty() &&
-          grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-          startListening()
-          } else {
-          statusText.text = "Без разрешения на микрофон запись невозможна"
-          }
-          }
+              override fun onRequestPermissionsResult(
+                  requestCode: Int,
+                  permissions: Array<out String>,
+                  grantResults: IntArray
+              ) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+                  if (requestCode == permCode &&
+                      grantResults.isNotEmpty() &&
+                      grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                      startListening()
+                  } else {
+                      statusText.text = "Без разрешения на микрофон запись невозможна"
+                  }
+              }
 
-          private fun startListening() {
-          if (recognizer == null) return
-          isListening = true
-          recordBtn.text = "⏹  Остановить"
-          statusText.text = "Слушаю... говорите"
+              private fun startListening() {
+                  if (recognizer == null) return
+                  isListening = true
+                  recordBtn.text = "⏹  Остановить"
+                  statusText.text = "Слушаю... говорите"
 
-          val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-          putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-          putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
-          putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-          putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-          }
-          recognizer?.startListening(intent)
-          }
+                  val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                      putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                      putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                  }
+                  recognizer?.startListening(intent)
+              }
 
-          private fun resetButton() {
-          isListening = false
-          recordBtn.text = "🎤  Записать заметку"
-          }
+              private fun resetButton() {
+                  isListening = false
+                  recordBtn.text = "🎤  Записать заметку"
+              }
 
-          private val listener = object : RecognitionListener {
-          override fun onReadyForSpeech(params: Bundle?) {
-          statusText.text = "Говорите..."
-          }
+              private val listener = object : RecognitionListener {
+                  override fun onReadyForSpeech(params: Bundle?) {
+                      statusText.text = "Говорите..."
+                  }
 
-          override fun onBeginningOfSpeech() {}
+                  override fun onBeginningOfSpeech() {}
+                  override fun onRmsChanged(rmsdB: Float) {}
+                  override fun onBufferReceived(buffer: ByteArray?) {}
 
-          override fun onRmsChanged(rmsdB: Float) {}
+                  override fun onEndOfSpeech() {
+                      statusText.text = "Обрабатываю речь..."
+                  }
 
-          override fun onBufferReceived(buffer: ByteArray?) {}
+                  override fun onError(error: Int) {
+                      resetButton()
+                      statusText.text = when (error) {
+                          SpeechRecognizer.ERROR_NO_MATCH,
+                          SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Не расслышал. Попробуйте ещё раз"
+                          SpeechRecognizer.ERROR_NETWORK,
+                          SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Нет связи со службой распознавания"
+                          SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Нужно разрешение на микрофон"
+                          else -> "Ошибка распознавания (код $error)"
+                      }
+                  }
 
-          override fun onEndOfSpeech() {
-          statusText.text = "Обрабатываю речь..."
-          }
+                  override fun onResults(results: Bundle?) {
+                      resetButton()
+                      val text = results
+                          ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                          ?.firstOrNull()
+                          ?.trim()
+                      if (text.isNullOrBlank()) {
+                          statusText.text = "Пустая запись, попробуйте снова"
+                          return
+                      }
+                      saveNote(text)
+                      renderNotes()
+                      statusText.text = "Готово! Заметка сохранена"
+                  }
 
-          override fun onError(error: Int) {
-          resetButton()
-          statusText.text = when (error) {
-          SpeechRecognizer.ERROR_NO_MATCH,
-          SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Не расслышал. Попробуйте ещё раз"
-          SpeechRecognizer.ERROR_NETWORK,
-          SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Нет связи со службой распознавания"
-          SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Нужно разрешение на микрофон"
-          else -> "Ошибка распознавания (код $error)"
-          }
-          }
+                  override fun onPartialResults(partialResults: Bundle?) {
+                      val part = partialResults
+                          ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                          ?.firstOrNull()
+                      if (!part.isNullOrBlank()) {
+                          statusText.text = part
+                      }
+                  }
 
-          override fun onResults(results: Bundle?) {
-          resetButton()
-          val text = results
-          ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-          ?.firstOrNull()
-          ?.trim()
-          if (text.isNullOrBlank()) {
-          statusText.text = "Пустая запись, попробуйте снова"
-          return
-          }
-          saveNote(text)
-          renderNotes()
-          statusText.text = "Готово! Заметка сохранена"
-          }
+                  override fun onEvent(eventType: Int, params: Bundle?) {}
+              }
 
-          override fun onPartialResults(partialResults: Bundle?) {
-          val part = partialResults
-          ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-          ?.firstOrNull()
-          if (!part.isNullOrBlank()) {
-          statusText.text = part
-          }
-          }
+              private fun notesFile(): File = File(filesDir, "notes.txt")
 
-          override fun onEvent(eventType: Int, params: Bundle?) {}
-          }
+              private fun saveNote(text: String) {
+                  val time = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date())
+                  notesFile().appendText("$time|$text\n")
+              }
 
-          private fun notesFile(): File = File(filesDir, "notes.txt")
+              private fun renderNotes() {
+                  notesContainer.removeAllViews()
+                  val file = notesFile()
+                  val lines = if (file.exists()) file.readLines().filter { it.isNotBlank() } else emptyList()
 
-          private fun saveNote(text: String) {
-          val time = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date())
-          notesFile().appendText("$time|$text\n")
-          }
+                  if (lines.isEmpty()) {
+                      val empty = TextView(this).apply {
+                          text = "Пока нет заметок.\nНажмите кнопку и надиктуйте первую заметку."
+                          textSize = 15f
+                          setTextColor(Color.parseColor("#6B7280"))
+                          gravity = Gravity.CENTER
+                          setPadding(0, 64, 0, 64)
+                      }
+                      notesContainer.addView(empty)
+                      return
+                  }
 
-          private fun renderNotes() {
-          notesContainer.removeAllViews()
-          val file = notesFile()
-          val lines = if (file.exists()) file.readLines().filter { it.isNotBlank() } else emptyList()
+                  for (line in lines.reversed()) {
+                      val parts = line.split("|", limit = 2)
+                      val time = parts.getOrNull(0) ?: ""
+                      val text = parts.getOrNull(1) ?: line
 
-          if (lines.isEmpty()) {
-          val empty = TextView(this).apply {
-          text = "Пока нет заметок.\nНажмите кнопку и надиктуйте первую заметку."
-          textSize = 15f
-          setTextColor(Color.parseColor("#6B7280"))
-          gravity = Gravity.CENTER
-          setPadding(0, 64, 0, 64)
-          }
-          notesContainer.addView(empty)
-          return
-          }
+                      val card = LinearLayout(this).apply {
+                          orientation = LinearLayout.VERTICAL
+                          background = GradientDrawable().apply {
+                              setColor(Color.WHITE)
+                              cornerRadius = 20f
+                              setStroke(2, Color.parseColor("#E5E7EB"))
+                          }
+                          setPadding(32, 24, 32, 24)
+                          layoutParams = LinearLayout.LayoutParams(
+                              ViewGroup.LayoutParams.MATCH_PARENT,
+                              ViewGroup.LayoutParams.WRAP_CONTENT
+                          ).apply {
+                              setMargins(0, 0, 0, 20)
+                          }
+                      }
 
-          for (line in lines.reversed()) {
-          val parts = line.split("|", limit = 2)
-          val time = parts.getOrNull(0) ?: ""
-          val text = parts.getOrNull(1) ?: line
+                      val timeView = TextView(this).apply {
+                          text = time
+                          textSize = 12f
+                          setTextColor(Color.parseColor("#2563EB"))
+                      }
 
-          val card = LinearLayout(this).apply {
-          orientation = LinearLayout.VERTICAL
-          background = GradientDrawable().apply {
-          setColor(Color.WHITE)
-          cornerRadius = 20f
-          setStroke(2, Color.parseColor("#E5E7EB"))
-          }
-          setPadding(32, 24, 32, 24)
-          layoutParams = LinearLayout.LayoutParams(
-          ViewGroup.LayoutParams.MATCH_PARENT,
-          ViewGroup.LayoutParams.WRAP_CONTENT
-          ).apply {
-          setMargins(0, 0, 0, 20)
-          }
-          }
+                      val textView = TextView(this).apply {
+                          text = text
+                          textSize = 16f
+                          setTextColor(Color.parseColor("#111827"))
+                          setPadding(0, 8, 0, 0)
+                      }
 
-          val timeView = TextView(this).apply {
-          text = time
-          textSize = 12f
-          setTextColor(Color.parseColor("#2563EB"))
-          }
+                      card.addView(timeView)
+                      card.addView(textView)
+                      notesContainer.addView(card)
+                  }
+              }
 
-          val textView = TextView(this).apply {
-          text = text
-          textSize = 16f
-          setTextColor(Color.parseColor("#111827"))
-          setPadding(0, 8, 0, 0)
-          }
-
-          card.addView(timeView)
-          card.addView(textView)
-          notesContainer.addView(card)
-          }
-          }
-
-          override fun onDestroy() {
-          recognizer?.destroy()
-          super.onDestroy()
-          }
+              override fun onDestroy() {
+                  recognizer?.destroy()
+                  super.onDestroy()
+              }
           }
           EOF
 
           keytool -genkeypair -v \
-          -keystore release.keystore \
-          -alias voicenote \
-          -keyalg RSA -keysize 2048 -validity 10000 \
-          -storepass voicenote123 -keypass voicenote123 \
-          -dname "CN=VoiceNote RU, OU=Dev, O=VoiceNote, L=Moscow, S=Moscow, C=RU"
+            -keystore release.keystore \
+            -alias voicenote \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass voicenote123 -keypass voicenote123 \
+            -dname "CN=VoiceNote RU, OU=Dev, O=VoiceNote, L=Moscow, S=Moscow, C=RU"
 
-          gradle assembleRelease --stacktrace --no-daemon
+          if ! gradle assembleRelease --console=plain --stacktrace --no-daemon > build.log 2>&1; then
+            {
+              echo "### Короткая ошибка сборки"
+              echo '```'
+              grep -E "e: |error:|FAILURE:|What went wrong:|Execution failed|Caused by:|AAPT|SDK|License" build.log | head -n 40 || true
+              echo '```'
+              echo "### Последние 30 строк"
+              echo '```'
+              tail -n 30 build.log || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Publish APK to Releases
         uses: softprops/action-gh-release@v2
