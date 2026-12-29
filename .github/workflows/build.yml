@@ -98,8 +98,8 @@ jobs:
                   applicationId = "ru.voicenote.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 6
-                  versionName = "2.1"
+                  versionCode = 10
+                  versionName = "3.3"
               }
 
               signingConfigs {
@@ -196,6 +196,7 @@ jobs:
 
           import android.Manifest
           import android.app.AlarmManager
+          import android.app.AlertDialog
           import android.app.NotificationChannel
           import android.app.NotificationManager
           import android.app.PendingIntent
@@ -216,10 +217,12 @@ jobs:
           import android.speech.RecognizerIntent
           import android.speech.SpeechRecognizer
           import android.text.Editable
+          import android.text.InputType
           import android.text.TextWatcher
           import android.view.Gravity
           import android.view.View
           import android.view.ViewGroup
+          import android.view.inputmethod.EditorInfo
           import android.widget.*
           import androidx.activity.result.contract.ActivityResultContracts
           import androidx.appcompat.app.AppCompatActivity
@@ -238,7 +241,11 @@ jobs:
               private var isListening = false
               private var darkTheme = true
               private var themeMode = "dark"
+              private var accentColor = Color.parseColor("#6366F1")
               private var lang = "ru-RU"
+              private var fontSize = 16f
+              private var sortNewFirst = true
+              private var cardStyle = 1 // 0 мягкая, 1 обычная, 2 контрастная
 
               private var recorder: MediaRecorder? = null
               private var currentAudioFile: File? = null
@@ -250,6 +257,7 @@ jobs:
               private lateinit var notesContainer: LinearLayout
               private lateinit var searchInput: EditText
               private lateinit var counterText: TextView
+              private lateinit var manualInput: EditText
 
               private val timerHandler = Handler(Looper.getMainLooper())
               private var seconds = 0
@@ -260,17 +268,15 @@ jobs:
                   if (granted) startListening() else statusText?.text = "Нужно разрешение на микрофон"
               }
 
-              // Цвета
-              private val bgDark = Color.parseColor("#0B1120")
-              private val surfaceDark = Color.parseColor("#111827")
-              private val cardDark = Color.parseColor("#1E293B")
-              private val borderDark = Color.parseColor("#334155")
-              private val accent = Color.parseColor("#3B82F6")
-              private val accent2 = Color.parseColor("#8B5CF6")
+              private val bgDark = Color.parseColor("#080D1A")
+              private val surfaceDark = Color.parseColor("#0E1629")
+              private val cardDark = Color.parseColor("#131C31")
+              private val borderDark = Color.parseColor("#1E293B")
+              private val accent2 = Color.parseColor("#22D3EE")
               private val textDark = Color.parseColor("#F8FAFC")
               private val mutedDark = Color.parseColor("#94A3B8")
 
-              private val bgLight = Color.parseColor("#F8FAFC")
+              private val bgLight = Color.parseColor("#F5F7FB")
               private val surfaceLight = Color.WHITE
               private val cardLight = Color.WHITE
               private val borderLight = Color.parseColor("#E2E8F0")
@@ -279,16 +285,34 @@ jobs:
 
               private fun bg() = if (darkTheme) bgDark else bgLight
               private fun surface() = if (darkTheme) surfaceDark else surfaceLight
-              private fun card() = if (darkTheme) cardDark else cardLight
+              private fun card(): Int {
+                  val base = if (darkTheme) cardDark else cardLight
+                  return when (cardStyle) {
+                      0 -> blend(base, bg(), 0.45f)
+                      2 -> base
+                      else -> blend(base, bg(), 0.20f)
+                  }
+              }
               private fun border() = if (darkTheme) borderDark else borderLight
               private fun textColor() = if (darkTheme) textDark else textLight
               private fun muted() = if (darkTheme) mutedDark else mutedLight
+
+              private fun blend(c1: Int, c2: Int, ratio: Float): Int {
+                  val r = (Color.red(c1) * (1 - ratio) + Color.red(c2) * ratio).toInt()
+                  val g = (Color.green(c1) * (1 - ratio) + Color.green(c2) * ratio).toInt()
+                  val b = (Color.blue(c1) * (1 - ratio) + Color.blue(c2) * ratio).toInt()
+                  return Color.rgb(r, g, b)
+              }
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
                   themeMode = prefs.getString("theme", "dark") ?: "dark"
                   lang = prefs.getString("lang", "ru-RU") ?: "ru-RU"
+                  fontSize = prefs.getFloat("fontSize", 16f)
+                  sortNewFirst = prefs.getBoolean("sortNewFirst", true)
+                  cardStyle = prefs.getInt("cardStyle", 1)
+                  accentColor = prefs.getInt("accentColor", Color.parseColor("#6366F1"))
                   darkTheme = when (themeMode) {
                       "dark" -> true
                       "light" -> false
@@ -299,7 +323,6 @@ jobs:
                   if (Build.VERSION.SDK_INT >= 23) {
                       window.decorView.systemUiVisibility = if (!darkTheme) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0
                   }
-
                   createNotificationChannel()
 
                   val root = LinearLayout(this).apply {
@@ -307,55 +330,79 @@ jobs:
                       setBackgroundColor(bg())
                   }
 
-                  // Верхняя шапка
                   val top = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
-                      setPadding(48, 48, 48, 24)
+                      setPadding(44, 36, 44, 12)
+                  }
+                  val logo = TextView(this).apply {
+                      text = "🎙"
+                      textSize = 22f
+                      gravity = Gravity.CENTER
+                      background = GradientDrawable().apply {
+                          shape = GradientDrawable.OVAL
+                          colors = intArrayOf(accentColor, accent2)
+                          gradientType = GradientDrawable.LINEAR_GRADIENT
+                          orientation = GradientDrawable.Orientation.TL_BR
+                      }
+                      layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
                   }
                   val titleBox = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
+                      setPadding(18, 0, 0, 0)
                       layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                   }
                   val title = TextView(this).apply {
                       text = "VoiceNote RU"
-                      textSize = 24f
-                      setTypeface(null, Typeface.BOLD)
+                      textSize = 21f
+                      typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                       setTextColor(textColor())
                   }
                   val subtitle = TextView(this).apply {
                       text = "Голосовые заметки"
-                      textSize = 13f
+                      textSize = 12f
                       setTextColor(muted())
                   }
                   titleBox.addView(title)
                   titleBox.addView(subtitle)
 
+                  val quickRecord = TextView(this).apply {
+                      text = "＋"
+                      textSize = 22f
+                      gravity = Gravity.CENTER
+                      setTextColor(Color.WHITE)
+                      background = GradientDrawable().apply {
+                          shape = GradientDrawable.OVAL
+                          setColor(accentColor)
+                      }
+                      layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+                      setOnClickListener { switchTab("record") }
+                  }
                   val settingsBtn = TextView(this).apply {
                       text = "⚙"
-                      textSize = 26f
+                      textSize = 22f
                       setTextColor(muted())
-                      setPadding(24, 0, 0, 0)
+                      setPadding(16, 0, 0, 0)
                       setOnClickListener { switchTab("settings") }
                   }
+                  top.addView(logo)
                   top.addView(titleBox)
+                  top.addView(quickRecord)
                   top.addView(settingsBtn)
 
-                  // Контент
                   content = FrameLayout(this).apply {
                       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
                   }
 
-                  // Нижняя навигация
                   navBar = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       setBackgroundColor(surface())
-                      setPadding(24, 16, 24, 24)
-                      elevation = 12f
+                      setPadding(20, 10, 20, 20)
+                      elevation = 16f
                   }
-                  addTab("notes", "Заметки", navBar)
-                  addTab("record", "Запись", navBar)
-                  addTab("settings", "Настройки", navBar)
+                  addTab("notes", "📝 Заметки", navBar)
+                  addTab("record", "🎤 Запись", navBar)
+                  addTab("settings", "⚙ Настройки", navBar)
 
                   root.addView(top)
                   root.addView(content)
@@ -374,7 +421,7 @@ jobs:
                       text = label
                       textSize = 13f
                       gravity = Gravity.CENTER
-                      setPadding(16, 14, 16, 14)
+                      setPadding(16, 12, 16, 12)
                       layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                       setOnClickListener { switchTab(id) }
                   }
@@ -385,11 +432,14 @@ jobs:
               private fun updateTabs() {
                   for ((id, tv) in tabButtons) {
                       val selected = id == currentTab
-                      tv.setTextColor(if (selected) accent else muted())
-                      tv.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+                      tv.setTextColor(if (selected) Color.WHITE else muted())
+                      tv.typeface = Typeface.create(
+                          if (selected) "sans-serif-medium" else "sans-serif",
+                          if (selected) Typeface.BOLD else Typeface.NORMAL
+                      )
                       tv.background = GradientDrawable().apply {
                           cornerRadius = 16f
-                          setColor(if (selected) (if (darkTheme) Color.parseColor("#1E3A8A") else Color.parseColor("#DBEAFE")) else Color.TRANSPARENT)
+                          setColor(if (selected) accentColor else Color.TRANSPARENT)
                       }
                   }
               }
@@ -413,21 +463,81 @@ jobs:
               private fun buildNotesTab() {
                   val wrap = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setPadding(40, 16, 40, 16)
+                      setPadding(36, 8, 36, 16)
                       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                   }
 
-                  searchInput = EditText(this).apply {
-                      hint = "Поиск по заметкам..."
+                  val manualRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                  }
+                  manualInput = EditText(this).apply {
+                      hint = "Введите заметку..."
                       textSize = 14f
                       setHintTextColor(muted())
                       setTextColor(textColor())
                       background = GradientDrawable().apply {
                           setColor(card())
-                          cornerRadius = 20f
+                          cornerRadius = 16f
                           setStroke(2, border())
                       }
-                      setPadding(32, 22, 32, 22)
+                      setPadding(22, 14, 22, 14)
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                      imeOptions = EditorInfo.IME_ACTION_DONE
+                      setOnEditorActionListener { _, actionId, _ ->
+                          if (actionId == EditorInfo.IME_ACTION_DONE) {
+                              val txt = manualInput.text.toString().trim()
+                              if (txt.isNotEmpty()) {
+                                  addNote(txt)
+                                  manualInput.setText("")
+                              }
+                              true
+                          } else false
+                      }
+                      setText(getSharedPreferences("prefs", MODE_PRIVATE).getString("draft", "") ?: "")
+                      addTextChangedListener(object : TextWatcher {
+                          override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                          override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                              getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("draft", s?.toString() ?: "").apply()
+                          }
+                          override fun afterTextChanged(s: Editable?) {}
+                      })
+                  }
+                  val addBtn = TextView(this).apply {
+                      text = "＋"
+                      textSize = 24f
+                      gravity = Gravity.CENTER
+                      setTextColor(Color.WHITE)
+                      background = GradientDrawable().apply {
+                          cornerRadius = 16f
+                          setColor(accentColor)
+                      }
+                      layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { setMargins(10, 0, 0, 0) }
+                      setOnClickListener {
+                          val txt = manualInput.text.toString().trim()
+                          if (txt.isNotEmpty()) {
+                              addNote(txt)
+                              manualInput.setText("")
+                          }
+                      }
+                  }
+                  manualRow.addView(manualInput)
+                  manualRow.addView(addBtn)
+
+                  searchInput = EditText(this).apply {
+                      hint = "Поиск..."
+                      textSize = 14f
+                      setHintTextColor(muted())
+                      setTextColor(textColor())
+                      background = GradientDrawable().apply {
+                          setColor(card())
+                          cornerRadius = 16f
+                          setStroke(2, border())
+                      }
+                      setPadding(22, 12, 22, 12)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          setMargins(0, 10, 0, 0)
+                      }
                       addTextChangedListener(object : TextWatcher {
                           override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                           override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -440,18 +550,21 @@ jobs:
 
                   val filterRow = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
-                      setPadding(0, 16, 0, 8)
+                      setPadding(0, 10, 0, 4)
                   }
-                  val allBtn = chip("Все") { onlyFav = false; renderNotes(); }
-                  val favBtn = chip("★ Избранное") { onlyFav = true; renderNotes(); }
-                  filterRow.addView(allBtn)
-                  filterRow.addView(favBtn)
+                  filterRow.addView(chip("Все") { onlyFav = false; renderNotes() })
+                  filterRow.addView(chip("★ Избранное") { onlyFav = true; renderNotes() })
+                  filterRow.addView(chip(if (sortNewFirst) "↓ Новые" else "↑ Старые") {
+                      sortNewFirst = !sortNewFirst
+                      getSharedPreferences("prefs", MODE_PRIVATE).edit().putBoolean("sortNewFirst", sortNewFirst).apply()
+                      switchTab("notes")
+                  })
 
                   counterText = TextView(this).apply {
                       text = "Заметок: 0"
                       textSize = 12f
                       setTextColor(muted())
-                      setPadding(0, 8, 0, 8)
+                      setPadding(0, 6, 0, 6)
                   }
 
                   val scroll = ScrollView(this).apply {
@@ -460,6 +573,7 @@ jobs:
                   notesContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                   scroll.addView(notesContainer)
 
+                  wrap.addView(manualRow)
                   wrap.addView(searchInput)
                   wrap.addView(filterRow)
                   wrap.addView(counterText)
@@ -469,19 +583,26 @@ jobs:
                   renderNotes()
               }
 
+              private fun addNote(text: String) {
+                  val timeStr = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date())
+                  notesFile().appendText("0|$timeStr|$text|\n")
+                  renderNotes()
+              }
+
               private fun chip(text: String, onClick: () -> Unit): TextView =
                   TextView(this).apply {
                       this.text = text
                       textSize = 12f
+                      typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                       setTextColor(textColor())
-                      setPadding(24, 12, 24, 12)
+                      setPadding(22, 10, 22, 10)
                       background = GradientDrawable().apply {
-                          cornerRadius = 16f
+                          cornerRadius = 14f
                           setColor(card())
                           setStroke(2, border())
                       }
                       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                          setMargins(0, 0, 12, 0)
+                          setMargins(0, 0, 10, 0)
                       }
                       setOnClickListener { onClick() }
                   }
@@ -499,7 +620,7 @@ jobs:
                   if (filtered.isEmpty()) {
                       val empty = TextView(this).apply {
                           text = if (query.isBlank() && !onlyFav)
-                              "Пока нет заметок.\nНажмите «Запись» и надиктуйте первую."
+                              "Пока нет заметок.\nВведите текст или нажмите «Запись»."
                           else "Ничего не найдено"
                           textSize = 15f
                           setTextColor(muted())
@@ -510,9 +631,12 @@ jobs:
                       return
                   }
 
-                  for (line in filtered.reversed()) {
+                  val listToShow = if (sortNewFirst) filtered.reversed() else filtered
+                  for (line in listToShow) {
                       val parts = line.split("|", limit = 4)
-                      val fav = parts.getOrNull(0) == "1"
+                      val flags = parts.getOrNull(0) ?: "0"
+                      val fav = flags.contains("1")
+                      val pinned = flags.contains("2")
                       val timeStr = parts.getOrNull(1) ?: ""
                       val noteText = parts.getOrNull(2) ?: line
                       val audioPath = parts.getOrNull(3) ?: ""
@@ -521,12 +645,12 @@ jobs:
                           orientation = LinearLayout.VERTICAL
                           background = GradientDrawable().apply {
                               setColor(card())
-                              cornerRadius = 24f
-                              setStroke(2, border())
+                              cornerRadius = 22f
+                              setStroke(2, if (pinned) accentColor else border())
                           }
-                          setPadding(32, 28, 32, 28)
+                          setPadding(26, 22, 26, 22)
                           layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                              setMargins(0, 0, 0, 20)
+                              setMargins(0, 0, 0, 14)
                           }
                       }
 
@@ -537,42 +661,64 @@ jobs:
                       val timeView = TextView(this).apply {
                           text = timeStr
                           textSize = 12f
-                          setTextColor(accent)
+                          setTextColor(accent2)
                           layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                      }
+                      val pinBtn = TextView(this).apply {
+                          text = if (pinned) "📌" else "📍"
+                          textSize = 18f
+                          setPadding(10, 0, 10, 0)
+                          setOnClickListener { togglePin(line) }
                       }
                       val favBtn = TextView(this).apply {
                           text = if (fav) "★" else "☆"
                           textSize = 20f
                           setTextColor(Color.parseColor("#FACC15"))
-                          setPadding(16, 0, 16, 0)
+                          setPadding(10, 0, 10, 0)
                           setOnClickListener { toggleFavorite(line) }
                       }
                       val deleteBtn = TextView(this).apply {
                           text = "🗑"
-                          textSize = 18f
+                          textSize = 16f
                           setTextColor(Color.parseColor("#F87171"))
-                          setPadding(8, 0, 0, 0)
+                          setPadding(4, 0, 0, 0)
                           setOnClickListener { deleteNote(line) }
                       }
                       header.addView(timeView)
+                      header.addView(pinBtn)
                       header.addView(favBtn)
                       header.addView(deleteBtn)
 
                       val textView = TextView(this).apply {
                           text = noteText
-                          textSize = 16f
+                          textSize = fontSize
+                          typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                           setTextColor(textColor())
                           setPadding(0, 12, 0, 0)
                           setLineSpacing(4f, 1f)
+                          setOnLongClickListener {
+                              editNote(line, noteText)
+                              true
+                          }
+                      }
+
+                      val wordCount = noteText.trim().split("\\s+".toRegex()).filter { it.isNotEmpty() }.size
+                      val readMin = maxOf(1, (wordCount + 199) / 200)
+                      val meta = TextView(this).apply {
+                          text = "Слов: $wordCount · Символов: ${noteText.length} · ~$readMin мин"
+                          textSize = 11f
+                          setTextColor(muted())
+                          setPadding(0, 8, 0, 0)
                       }
 
                       val actions = LinearLayout(this).apply {
                           orientation = LinearLayout.HORIZONTAL
-                          setPadding(0, 16, 0, 0)
+                          setPadding(0, 12, 0, 0)
                       }
                       if (audioPath.isNotBlank() && File(audioPath).exists()) {
                           actions.addView(action("▶ Слушать") { playAudio(audioPath) })
                       }
+                      actions.addView(action("Редактировать") { editNote(line, noteText) })
                       actions.addView(action("Копировать") {
                           val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                           cm.setPrimaryClip(android.content.ClipData.newPlainText("note", noteText))
@@ -585,20 +731,59 @@ jobs:
                           startActivity(Intent.createChooser(sendIntent, "Поделиться"))
                       })
                       actions.addView(action("Напомнить") { pickReminderTime(noteText) })
+                      actions.addView(action("Дублировать") { duplicateNote(line) })
 
                       cardView.addView(header)
                       cardView.addView(textView)
+                      cardView.addView(meta)
                       cardView.addView(actions)
                       notesContainer.addView(cardView)
                   }
+              }
+
+              private fun editNote(line: String, oldText: String) {
+                  val input = EditText(this).apply {
+                      setText(oldText)
+                      setSelection(oldText.length)
+                  }
+                  AlertDialog.Builder(this)
+                      .setTitle("Редактировать заметку")
+                      .setView(input)
+                      .setPositiveButton("Сохранить") { _, _ ->
+                          val newText = input.text.toString().trim()
+                          if (newText.isNotEmpty()) {
+                              val parts = line.split("|", limit = 4)
+                              val flags = parts.getOrNull(0) ?: "0"
+                              val timeStr = parts.getOrNull(1) ?: ""
+                              val audio = parts.getOrNull(3) ?: ""
+                              val file = notesFile()
+                              val updated = file.readLines().map {
+                                  if (it == line) "$flags|$timeStr|$newText|$audio" else it
+                              }
+                              file.writeText(updated.joinToString("\n") + "\n")
+                              renderNotes()
+                          }
+                      }
+                      .setNegativeButton("Отмена", null)
+                      .show()
+              }
+
+              private fun duplicateNote(line: String) {
+                  val parts = line.split("|", limit = 4)
+                  val timeStr = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date())
+                  val noteText = parts.getOrNull(2) ?: ""
+                  val audio = parts.getOrNull(3) ?: ""
+                  notesFile().appendText("0|$timeStr|$noteText|$audio\n")
+                  renderNotes()
               }
 
               private fun action(text: String, onClick: () -> Unit): TextView =
                   TextView(this).apply {
                       this.text = text
                       textSize = 12f
-                      setTextColor(accent)
-                      setPadding(0, 0, 20, 0)
+                      typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                      setTextColor(accentColor)
+                      setPadding(0, 0, 16, 0)
                       setOnClickListener { onClick() }
                   }
 
@@ -608,8 +793,24 @@ jobs:
                   val updated = file.readLines().map { line ->
                       if (line == lineToToggle) {
                           val parts = line.split("|", limit = 4)
-                          val fav = parts.getOrNull(0) == "1"
-                          "${if (fav) "0" else "1"}|${parts.getOrNull(1) ?: ""}|${parts.getOrNull(2) ?: ""}|${parts.getOrNull(3) ?: ""}"
+                          val flags = parts.getOrNull(0) ?: "0"
+                          val newFlags = if (flags.contains("1")) flags.replace("1", "") else flags + "1"
+                          "${if (newFlags.isEmpty()) "0" else newFlags}|${parts.getOrNull(1) ?: ""}|${parts.getOrNull(2) ?: ""}|${parts.getOrNull(3) ?: ""}"
+                      } else line
+                  }
+                  file.writeText(updated.filter { it.isNotBlank() }.joinToString("\n") + "\n")
+                  renderNotes()
+              }
+
+              private fun togglePin(lineToToggle: String) {
+                  val file = notesFile()
+                  if (!file.exists()) return
+                  val updated = file.readLines().map { line ->
+                      if (line == lineToToggle) {
+                          val parts = line.split("|", limit = 4)
+                          val flags = parts.getOrNull(0) ?: "0"
+                          val newFlags = if (flags.contains("2")) flags.replace("2", "") else flags + "2"
+                          "${if (newFlags.isEmpty()) "0" else newFlags}|${parts.getOrNull(1) ?: ""}|${parts.getOrNull(2) ?: ""}|${parts.getOrNull(3) ?: ""}"
                       } else line
                   }
                   file.writeText(updated.filter { it.isNotBlank() }.joinToString("\n") + "\n")
@@ -630,7 +831,7 @@ jobs:
               private fun buildRecordTab() {
                   val wrap = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      gravity = Gravity.CENTER
+                      gravity = Gravity.CENTER_HORIZONTAL
                       setPadding(40, 40, 40, 40)
                       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                   }
@@ -638,30 +839,31 @@ jobs:
                   timerText = TextView(this).apply {
                       text = "00:00"
                       textSize = 42f
-                      setTypeface(null, Typeface.BOLD)
+                      typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
                       setTextColor(textColor())
+                      gravity = Gravity.CENTER
                   }
 
                   statusText = TextView(this).apply {
                       text = "Нажмите кнопку и говорите"
                       textSize = 14f
                       setTextColor(muted())
-                      setPadding(0, 12, 0, 48)
+                      setPadding(0, 8, 0, 40)
                       gravity = Gravity.CENTER
                   }
 
                   recordBtn = TextView(this).apply {
                       text = "🎤"
-                      textSize = 48f
+                      textSize = 44f
                       gravity = Gravity.CENTER
                       background = GradientDrawable().apply {
                           shape = GradientDrawable.OVAL
-                          colors = intArrayOf(accent, accent2)
+                          colors = intArrayOf(accentColor, accent2)
                           gradientType = GradientDrawable.LINEAR_GRADIENT
                           orientation = GradientDrawable.Orientation.TL_BR
                       }
-                      layoutParams = LinearLayout.LayoutParams(dp(180), dp(180))
-                      elevation = 16f
+                      layoutParams = LinearLayout.LayoutParams(dp(170), dp(170))
+                      elevation = 12f
                       setOnClickListener {
                           if (isListening) stopListening() else startListening()
                       }
@@ -672,7 +874,7 @@ jobs:
                       textSize = 13f
                       setTextColor(muted())
                       gravity = Gravity.CENTER
-                      setPadding(0, 48, 0, 0)
+                      setPadding(0, 40, 0, 0)
                   }
 
                   wrap.addView(timerText)
@@ -825,24 +1027,20 @@ jobs:
               private fun buildSettingsTab() {
                   val wrap = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setPadding(40, 16, 40, 16)
+                      setPadding(36, 12, 36, 16)
                       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                   }
 
                   val header = TextView(this).apply {
                       text = "Настройки"
                       textSize = 22f
-                      setTypeface(null, Typeface.BOLD)
+                      typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                       setTextColor(textColor())
-                      setPadding(0, 0, 0, 24)
+                      setPadding(0, 0, 0, 20)
                   }
-
                   wrap.addView(header)
 
-                  wrap.addView(settingRow(
-                      "Тема",
-                      when (themeMode) { "auto" -> "Авто"; "dark" -> "Тёмная"; else -> "Светлая" }
-                  ) {
+                  wrap.addView(settingRow("Тема", when (themeMode) { "auto" -> "Авто"; "dark" -> "Тёмная"; else -> "Светлая" }) {
                       themeMode = when (themeMode) { "auto" -> "dark"; "dark" -> "light"; else -> "auto" }
                       getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("theme", themeMode).apply()
                       recreate()
@@ -854,6 +1052,63 @@ jobs:
                       recreate()
                   })
 
+                  wrap.addView(settingRow("Размер текста", when { fontSize < 15f -> "Малый"; fontSize > 18f -> "Большой"; else -> "Средний" }) {
+                      fontSize = when { fontSize < 15f -> 18f; fontSize > 18f -> 14f; else -> 16f }
+                      getSharedPreferences("prefs", MODE_PRIVATE).edit().putFloat("fontSize", fontSize).apply()
+                      switchTab("notes")
+                  })
+
+                  // Палитра акцентов
+                  val accentHeader = TextView(this).apply {
+                      text = "Цветовая гамма"
+                      textSize = 16f
+                      typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                      setTextColor(textColor())
+                      setPadding(0, 20, 0, 12)
+                  }
+                  wrap.addView(accentHeader)
+
+                  val paletteRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                  }
+                  val palette = listOf(
+                      "#6366F1", "#22D3EE", "#10B981", "#F59E0B",
+                      "#EF4444", "#EC4899", "#8B5CF6", "#FACC15"
+                  )
+                  for (hex in palette) {
+                      val c = Color.parseColor(hex)
+                      val dot = TextView(this).apply {
+                          text = if (accentColor == c) "✓" else ""
+                          textSize = 12f
+                          gravity = Gravity.CENTER
+                          setTextColor(Color.WHITE)
+                          background = GradientDrawable().apply {
+                              shape = GradientDrawable.OVAL
+                              setColor(c)
+                              setStroke(if (accentColor == c) 4 else 0, Color.WHITE)
+                          }
+                          layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { setMargins(0, 0, 10, 0) }
+                          setOnClickListener {
+                              accentColor = c
+                              getSharedPreferences("prefs", MODE_PRIVATE).edit().putInt("accentColor", c).apply()
+                              recreate()
+                          }
+                      }
+                      paletteRow.addView(dot)
+                  }
+                  wrap.addView(paletteRow)
+
+                  wrap.addView(settingRow("Свой цвет", String.format("#%06X", 0xFFFFFF and accentColor)) {
+                      showCustomColorDialog()
+                  })
+
+                  wrap.addView(settingRow("Карточки", when (cardStyle) { 0 -> "Мягкие"; 2 -> "Контрастные"; else -> "Обычные" }) {
+                      cardStyle = (cardStyle + 1) % 3
+                      getSharedPreferences("prefs", MODE_PRIVATE).edit().putInt("cardStyle", cardStyle).apply()
+                      switchTab("notes")
+                  })
+
                   wrap.addView(settingRow("Очистить все заметки", "") {
                       notesFile().writeText("")
                       renderNotes()
@@ -861,13 +1116,33 @@ jobs:
                   })
 
                   val about = TextView(this).apply {
-                      text = "VoiceNote RU v2.1\nГолосовые заметки с распознаванием речи.\nВсе данные хранятся на устройстве."
+                      text = "VoiceNote RU v3.3\nГолосовые и текстовые заметки.\nВсе данные хранятся на устройстве."
                       textSize = 13f
                       setTextColor(muted())
-                      setPadding(0, 32, 0, 0)
+                      setPadding(0, 28, 0, 0)
                   }
                   wrap.addView(about)
                   content.addView(wrap)
+              }
+
+              private fun showCustomColorDialog() {
+                  val input = EditText(this).apply {
+                      setText(String.format("#%06X", 0xFFFFFF and accentColor))
+                      inputType = InputType.TYPE_CLASS_TEXT
+                  }
+                  AlertDialog.Builder(this)
+                      .setTitle("Введите цвет (#RRGGBB)")
+                      .setView(input)
+                      .setPositiveButton("Применить") { _, _ ->
+                          try {
+                              val c = Color.parseColor(input.text.toString().trim())
+                              accentColor = c
+                              getSharedPreferences("prefs", MODE_PRIVATE).edit().putInt("accentColor", c).apply()
+                              recreate()
+                          } catch (_: Exception) {}
+                      }
+                      .setNegativeButton("Отмена", null)
+                      .show()
               }
 
               private fun settingRow(title: String, value: String, onClick: () -> Unit): LinearLayout {
@@ -876,18 +1151,19 @@ jobs:
                       gravity = Gravity.CENTER_VERTICAL
                       background = GradientDrawable().apply {
                           setColor(card())
-                          cornerRadius = 20f
+                          cornerRadius = 18f
                           setStroke(2, border())
                       }
-                      setPadding(32, 28, 32, 28)
+                      setPadding(26, 22, 26, 22)
                       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                          setMargins(0, 0, 0, 16)
+                          setMargins(0, 0, 0, 12)
                       }
                       setOnClickListener { onClick() }
                   }
                   val t = TextView(this).apply {
                       text = title
                       textSize = 15f
+                      typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                       setTextColor(textColor())
                       layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                   }
@@ -938,6 +1214,6 @@ jobs:
       - name: Publish APK to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.${{ github.run_number }}
-          name: VoiceNote RU v2.1.${{ github.run_number }}
+          tag_name: v3.3.${{ github.run_number }}
+          name: VoiceNote RU v3.3.${{ github.run_number }}
           files: app/build/outputs/apk/release/app-release.apk
