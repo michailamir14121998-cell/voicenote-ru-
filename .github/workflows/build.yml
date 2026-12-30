@@ -50,7 +50,7 @@ jobs:
             "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
           fi
 
-          mkdir -p app/src/main/java/ru/voicenote/app app/src/main/res/values app/src/main/res/xml
+          mkdir -p app/src/main/java/ru/voicenote/app app/src/main/res/values app/src/main/res/xml app/src/main/res/drawable
 
           cat > settings.gradle.kts << 'EOF'
           pluginManagement {
@@ -98,8 +98,8 @@ jobs:
                   applicationId = "ru.voicenote.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 27
-                  versionName = "15.0"
+                  versionCode = 31
+                  versionName = "17.1"
               }
 
               signingConfigs {
@@ -156,6 +156,42 @@ jobs:
           <paths xmlns:android="http://schemas.android.com/apk/res/android">
               <files-path name="files" path="." />
           </paths>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_notes.xml << 'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M6,2h9l5,5v13H6V2zM14,3.5V8h4.5L14,3.5zM8,12h8v2H8v-2zM8,16h5v2H8v-2z"/>
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_mic.xml << 'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M12,14a3,3 0 0 0 3,-3V5a3,3 0 0 0 -6,0v6a3,3 0 0 0 3,3zM17,11h2a5,5 0 0 1 -4,4.9V19h3v2H6v-2h3v-3.1A5,5 0 0 1 5,11h2a3,3 0 0 0 3,3 3,3 0 0 0 3,-3 3,3 0 0 0 3,3 3,3 0 0 0 3,-3z"/>
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_library.xml << 'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M4,4h4v16H4V4zM10,4h4v16h-4V4zM16,4h4v16h-4V4z"/>
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_settings.xml << 'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M19.14,12.94a7.5,7.5 0 0 0 0.06,-0.94 7.5,7.5 0 0 0 -0.06,-0.94l2.03,-1.58a0.5,0.5 0 0 0 0.12,-0.64l-1.92,-3.32a0.5,0.5 0 0 0 -0.6,-0.22l-2.39,0.96a7,7 0 0 0 -1.62,-0.94L14.4,2.8a0.5,0.5 0 0 0 -0.5,-0.4h-3.8a0.5,0.5 0 0 0 -0.5,0.4L9.3,5.24a7,7 0 0 0 -1.62,0.94L5.29,5.22a0.5,0.5 0 0 0 -0.6,0.22L2.77,8.76a0.5,0.5 0 0 0 0.12,0.64L4.92,10.98a7.5,7.5 0 0 0 0,1.88L2.89,14.44a0.5,0.5 0 0 0 -0.12,0.64l1.92,3.32a0.5,0.5 0 0 0 0.6,0.22l2.39,-0.96a7,7 0 0 0 1.62,0.94l0.3,2.44a0.5,0.5 0 0 0 0.5,0.4h3.8a0.5,0.5 0 0 0 0.5,-0.4l0.3,-2.44a7,7 0 0 0 1.62,-0.94l2.39,0.96a0.5,0.5 0 0 0 0.6,-0.22l1.92,-3.32a0.5,0.5 0 0 0 -0.12,-0.64l-2.03,-1.62zM12,15.5A3.5,3.5 0 1 1 15.5,12 3.5,3.5 0 0 1 12,15.5z"/>
+          </vector>
           EOF
 
           cat > app/src/main/AndroidManifest.xml << 'EOF'
@@ -474,6 +510,7 @@ jobs:
               private lateinit var search: EditText
               private lateinit var timerText: TextView
               private lateinit var statusText: TextView
+
               private var draftPhotoPath: String = ""
               private var draftLat: String = ""
               private var draftLon: String = ""
@@ -535,58 +572,25 @@ jobs:
                       setBackgroundColor(bg())
                   }
 
-                  val header = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      gravity = Gravity.CENTER_VERTICAL
-                      setPadding(28, 28, 28, 8)
-                  }
-                  val logo = TextView(this).apply {
-                      text = "🎙"
-                      textSize = 22f
-                      gravity = Gravity.CENTER
-                      background = GradientDrawable().apply {
-                          shape = GradientDrawable.OVAL
-                          colors = intArrayOf(accent, Color.parseColor("#22D3EE"))
-                          gradientType = GradientDrawable.LINEAR_GRADIENT
-                          orientation = GradientDrawable.Orientation.TL_BR
-                      }
-                      layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
-                  }
-                  val titleBox = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(14, 0, 0, 0)
-                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                  }
-                  val title = TextView(this).apply {
-                      text = "VoiceNote RU"
-                      textSize = 22f
-                      typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-                      setTextColor(textColor())
-                  }
-                  val sub = TextView(this).apply {
-                      text = "Голосовые заметки"
-                      textSize = 12f
-                      setTextColor(muted())
-                  }
-                  titleBox.addView(title); titleBox.addView(sub)
-                  header.addView(logo); header.addView(titleBox)
-
                   content = FrameLayout(this).apply {
                       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
                   }
 
                   nav = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER
                       setBackgroundColor(surface())
-                      setPadding(12, 8, 12, 16)
-                      elevation = 12f
+                      setPadding(16, 10, 16, 18)
+                      elevation = 14f
                   }
-                  addTab("notes", "Заметки", nav)
-                  addTab("record", "Запись", nav)
-                  addTab("library", "Библиотека", nav)
-                  addTab("settings", "Настройки", nav)
 
-                  root.addView(header); root.addView(content); root.addView(nav)
+                  addIconTab("notes", R.drawable.ic_notes, nav)
+                  addIconTab("record", R.drawable.ic_mic, nav)
+                  addIconTab("library", R.drawable.ic_library, nav)
+                  addIconTab("settings", R.drawable.ic_settings, nav)
+
+                  root.addView(content)
+                  root.addView(nav)
                   setContentView(root)
 
                   if (!prefs.getBoolean("onboarding", false)) showOnboarding() else switchTab("notes")
@@ -646,40 +650,20 @@ jobs:
                   val anim = AlphaAnimation(0f, 1f); anim.duration = 300; wrap.startAnimation(anim)
               }
 
-              private val speechListener = object : RecognitionListener {
-                  override fun onReadyForSpeech(params: Bundle?) {}
-                  override fun onBeginningOfSpeech() {}
-                  override fun onRmsChanged(rmsdB: Float) {}
-                  override fun onBufferReceived(buffer: ByteArray?) {}
-                  override fun onEndOfSpeech() {}
-                  override fun onError(error: Int) {}
-                  override fun onResults(results: Bundle?) {
-                      val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                      if (!text.isNullOrBlank()) recognizedText = text.trim()
-                  }
-                  override fun onPartialResults(partialResults: Bundle?) {
-                      val part = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                      if (!part.isNullOrBlank()) {
-                          recognizedText = part.trim()
-                          statusText?.text = "Распознано: $part"
-                      }
-                  }
-                  override fun onEvent(eventType: Int, params: Bundle?) {}
-              }
-
               private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-              private fun addTab(id: String, label: String, parent: LinearLayout) {
-                  val tv = TextView(this).apply {
-                      text = label
-                      textSize = 14f
-                      typeface = bodyTypeface()
-                      gravity = Gravity.CENTER
-                      setPadding(12, 12, 12, 12)
-                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+              private fun addIconTab(id: String, iconRes: Int, parent: LinearLayout) {
+                  val container = FrameLayout(this).apply {
+                      layoutParams = LinearLayout.LayoutParams(0, dp(56), 1f).apply { setMargins(8, 0, 8, 0) }
                       setOnClickListener { switchTab(id) }
                   }
-                  parent.addView(tv)
+                  val icon = ImageView(this).apply {
+                      setImageResource(iconRes)
+                      layoutParams = FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER)
+                      setColorFilter(if (id == currentTab) accent else muted())
+                  }
+                  container.addView(icon)
+                  parent.addView(container)
               }
 
               private fun switchTab(tab: String) {
@@ -699,20 +683,17 @@ jobs:
               private fun updateTabs() {
                   val ids = listOf("notes", "record", "library", "settings")
                   for (i in 0 until nav.childCount) {
-                      val v = nav.getChildAt(i) as TextView
+                      val container = nav.getChildAt(i) as FrameLayout
+                      val icon = container.getChildAt(0) as ImageView
                       val selected = ids.getOrNull(i) == currentTab
-                      v.setTextColor(if (selected) Color.WHITE else muted())
-                      v.background = GradientDrawable().apply {
-                          cornerRadius = 14f
-                          setColor(if (selected) accent else Color.TRANSPARENT)
-                      }
+                      icon.setColorFilter(if (selected) accent else muted())
                   }
               }
 
               private fun buildNotes() {
                   val wrap = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setPadding(24, 4, 24, 12)
+                      setPadding(24, 12, 24, 12)
                       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                   }
 
@@ -835,7 +816,7 @@ jobs:
               private fun buildLibrary() {
                   val wrap = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setPadding(24, 4, 24, 12)
+                      setPadding(24, 12, 24, 12)
                       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                   }
                   val title = TextView(this).apply {
@@ -1096,17 +1077,10 @@ jobs:
 
               private fun resolveAddress(lat: Double, lon: Double): String {
                   return try {
-                      if (android.os.Build.VERSION.SDK_INT >= 33) {
-                          val geocoder = Geocoder(this, Locale.getDefault())
-                          @Suppress("DEPRECATION")
-                          val list = geocoder.getFromLocation(lat, lon, 1)
-                          val addr = list?.firstOrNull()?.getAddressLine(0)
-                          addr ?: ""
-                      } else {
-                          val geocoder = Geocoder(this, Locale.getDefault())
-                          val list = geocoder.getFromLocation(lat, lon, 1)
-                          list?.firstOrNull()?.getAddressLine(0) ?: ""
-                      }
+                      val geocoder = Geocoder(this, Locale.getDefault())
+                      @Suppress("DEPRECATION")
+                      val list = geocoder.getFromLocation(lat, lon, 1)
+                      list?.firstOrNull()?.getAddressLine(0) ?: ""
                   } catch (_: Exception) { "" }
               }
 
@@ -1180,14 +1154,19 @@ jobs:
               }
 
               private fun startSpeechRecognition() {
-                  val r = recognizer ?: return
+                  val r = recognizer ?: run {
+                      statusText?.text = "Служба распознавания речи недоступна"
+                      return
+                  }
                   val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                       putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                       putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
                       putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                       putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                   }
-                  try { r.startListening(intent) } catch (_: Exception) {}
+                  try { r.startListening(intent) } catch (e: Exception) {
+                      statusText?.text = "Ошибка распознавания: ${e.message}"
+                  }
               }
 
               private fun stopRecording() {
@@ -1206,10 +1185,37 @@ jobs:
                   } else statusText?.text = "Запись пустая"
               }
 
+              private val speechListener = object : RecognitionListener {
+                  override fun onReadyForSpeech(params: Bundle?) {}
+                  override fun onBeginningOfSpeech() {}
+                  override fun onRmsChanged(rmsdB: Float) {}
+                  override fun onBufferReceived(buffer: ByteArray?) {}
+                  override fun onEndOfSpeech() {}
+                  override fun onError(error: Int) {
+                      when (error) {
+                          SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                              if (isRecording) startSpeechRecognition()
+                          }
+                      }
+                  }
+                  override fun onResults(results: Bundle?) {
+                      val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                      if (!text.isNullOrBlank()) recognizedText = text.trim()
+                  }
+                  override fun onPartialResults(partialResults: Bundle?) {
+                      val part = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                      if (!part.isNullOrBlank()) {
+                          recognizedText = part.trim()
+                          statusText?.text = "Распознано: $part"
+                      }
+                  }
+                  override fun onEvent(eventType: Int, params: Bundle?) {}
+              }
+
               private fun buildSettings() {
                   val wrap = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setPadding(28, 8, 28, 12)
+                      setPadding(28, 12, 28, 12)
                       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                   }
                   val header = TextView(this).apply {
@@ -1231,9 +1237,7 @@ jobs:
                       getSharedPreferences("prefs", MODE_PRIVATE).edit().putFloat("fontSize", fontSize).apply()
                       applyTheme()
                   })
-
                   wrap.addView(settingRow("Цветовая палитра", "") { showPaletteDialog() })
-
                   wrap.addView(settingRow("Задать пароль шифрования", "") {
                       val ed = EditText(this).apply { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD; hint = "Пароль" }
                       AlertDialog.Builder(this).setTitle("Новый пароль").setView(ed)
@@ -1247,7 +1251,7 @@ jobs:
                           }.setNegativeButton("Отмена", null).show()
                   })
                   val about = TextView(this).apply {
-                      text = "VoiceNote RU v15.0\nБиблиотека заметок.\nВсе данные хранятся на устройстве."
+                      text = "VoiceNote RU v17.1\nБиблиотека заметок.\nВсе данные хранятся на устройстве."
                       textSize = 13f
                       setTextColor(muted())
                       setPadding(0, 24, 0, 0)
@@ -1259,10 +1263,9 @@ jobs:
               private fun showPaletteDialog() {
                   val colors = palette.map { Color.parseColor(it) }
                   val names = listOf("Индиго", "Циан", "Изумруд", "Янтарь", "Коралл", "Роза", "Фиолет", "Золото")
-                  val items = names.toTypedArray()
                   AlertDialog.Builder(this)
                       .setTitle("Выберите цветовую палитру")
-                      .setItems(items) { _, which ->
+                      .setItems(names.toTypedArray()) { _, which ->
                           accent = colors[which]
                           getSharedPreferences("prefs", MODE_PRIVATE).edit().putInt("accent", accent).apply()
                           applyTheme()
@@ -1341,6 +1344,6 @@ jobs:
       - name: Publish APK to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v15.0.${{ github.run_number }}
-          name: VoiceNote RU v15.0.${{ github.run_number }}
+          tag_name: v17.1.${{ github.run_number }}
+          name: VoiceNote RU v17.1.${{ github.run_number }}
           files: app/build/outputs/apk/release/app-release.apk
