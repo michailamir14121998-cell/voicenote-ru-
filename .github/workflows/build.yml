@@ -15,12 +15,22 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
+        with:
+          distribution: temurin
+          java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: 8.7 }
+        with:
+          gradle-version: 8.7
 
-      - uses: android-actions/setup-android@v3
+      - name: Setup Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "sdk.dir=$SDK" > local.properties
+          if [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
+          fi
 
       - name: Restore keystore from cache
         id: kcache
@@ -39,7 +49,6 @@ jobs:
 
       - name: Create clean project
         run: |
-          # Полностью удаляем старые файлы из DeepSeek-версии
           rm -rf app build.gradle build.gradle.kts settings.gradle settings.gradle.kts gradle.properties gradlew gradlew.bat gradle
           mkdir -p app/src/main/java/com/voicenote/ru app/src/main/res/values app/src/main/res/drawable
 
@@ -63,6 +72,7 @@ jobs:
           cat > gradle.properties << 'X'
           android.useAndroidX=true
           android.nonTransitiveRClass=true
+          android.builder.sdkDownload=true
           org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8
           kotlin.daemon.jvmargs=-Xmx2048m
           org.gradle.daemon=false
@@ -286,6 +296,7 @@ jobs:
           class MainActivity : AppCompatActivity() {
             private lateinit var content: FrameLayout
             private lateinit var nav: LinearLayout
+            private var listContainer: LinearLayout? = null
             private var tab = "record"
             private var accent = 0xFF3B82F6.toInt()
             private var themeMode = "system"
@@ -561,7 +572,7 @@ jobs:
               val w = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
               w.addView(title("Заметки"))
               w.addView(sub("Всего: ${notes.size}  •  ⭐ ${notes.count { it.favorite }}"))
-              w.addView(searchBox(searchNotes) { searchNotes = it; buildNotes() })
+              w.addView(searchBox(searchNotes) { searchNotes = it; fillNotesList() })
               val chips = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(20), 0, dp(20), dp(12)) }
@@ -573,17 +584,24 @@ jobs:
                 layoutParams = LinearLayout.LayoutParams(
                   ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
                 isVerticalScrollBarEnabled = false }
-              val l = LinearLayout(this).apply {
+              listContainer = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(16), 0, dp(16), dp(24)) }
+              s.addView(listContainer)
+              w.addView(s)
+              fillNotesList()
+              content.removeAllViews(); content.addView(w)
+            }
+
+            private fun fillNotesList() {
+              val l = listContainer ?: return
+              l.removeAllViews()
               val filtered = notes.filter { n ->
                 (!filterFav || n.favorite) &&
                   (searchNotes.isBlank() || n.text.contains(searchNotes, true) ||
                     n.time.contains(searchNotes, true)) }
               if (filtered.isEmpty()) l.addView(empty("📝\n\nПока нет заметок"))
               else filtered.forEach { l.addView(noteCard(it)) }
-              s.addView(l); w.addView(s)
-              content.removeAllViews(); content.addView(w)
             }
 
             private fun noteCard(n: Note): View {
@@ -660,14 +678,23 @@ jobs:
               val w = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
               w.addView(title("Библиотека"))
               w.addView(sub("Аудиозаписи и расшифровки"))
-              w.addView(searchBox(searchLib) { searchLib = it; buildLib() })
+              w.addView(searchBox(searchLib) { searchLib = it; fillLibList() })
               val s = ScrollView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(
                   ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
                 isVerticalScrollBarEnabled = false }
-              val l = LinearLayout(this).apply {
+              listContainer = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(16), 0, dp(16), dp(24)) }
+              s.addView(listContainer)
+              w.addView(s)
+              fillLibList()
+              content.removeAllViews(); content.addView(w)
+            }
+
+            private fun fillLibList() {
+              val l = listContainer ?: return
+              l.removeAllViews()
               val files = filesDir.listFiles { f ->
                 f.isFile && (f.extension == "wav" || f.extension == "m4a" ||
                   f.extension == "3gp") }?.sortedByDescending { it.lastModified() }
@@ -678,8 +705,6 @@ jobs:
                   note?.text?.contains(searchLib, true) == true }
               if (filtered.isEmpty()) l.addView(empty("🎙\n\nПока пусто"))
               else filtered.forEach { l.addView(libCard(it)) }
-              s.addView(l); w.addView(s)
-              content.removeAllViews(); content.addView(w)
             }
 
             private fun libCard(f: File): View {
@@ -763,7 +788,7 @@ jobs:
                 ?: emptyArray()
               val totalSize = files.sumOf { it.length() }
               val totalDur = files.sumOf {
-                ((it.length() - 44) / 88200).coerceAtLeast(0) }
+                ((it.length() - 44) / 88200).coerceAtLeast(0L) }
               val withText = notes.count { it.text.isNotBlank() }
               val fav = notes.count { it.favorite }
               val w = LinearLayout(this).apply {
@@ -905,12 +930,13 @@ jobs:
               } catch (ex: Exception) { toast("Ошибка: ${ex.message}") }
             }
 
+            @Suppress("DEPRECATION")
             private fun transcribe(f: File) {
               if (!SpeechRecognizer.isRecognitionAvailable(this)) {
                 toast("Распознавание недоступно"); return }
               heard = ""; toast("Распознаю...")
               val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-              @Suppress("DEPRECATION") am.isSpeakerphoneOn = true
+              am.isSpeakerphoneOn = true
               startSR()
               try {
                 player?.release()
@@ -929,12 +955,12 @@ jobs:
                         toast("✓ ${t.take(40)}…")
                       } else toast("Не удалось распознать")
                       try { sr?.destroy() } catch (_: Exception) {}
-                      @Suppress("DEPRECATION") am.isSpeakerphoneOn = false
+                      am.isSpeakerphoneOn = false
                       switchTab("library") }, 1500) }
                   prepare(); start() }
               } catch (ex: Exception) {
                 toast("Ошибка: ${ex.message}")
-                @Suppress("DEPRECATION") am.isSpeakerphoneOn = false }
+                am.isSpeakerphoneOn = false }
             }
 
             private fun del(f: File) {
@@ -1009,7 +1035,7 @@ jobs:
               b < 1024*1024 -> "%.1f КБ".format(b/1024.0)
               else -> "%.1f МБ".format(b/(1024.0*1024.0)) }
             private fun dur(f: File) = try {
-              val s = ((f.length() - 44) / 88200).coerceAtLeast(0)
+              val s = ((f.length() - 44) / 88200).coerceAtLeast(0L)
               "%02d:%02d".format(s/60, s%60)
             } catch (_: Exception) { "--:--" }
             private fun now() = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault())
