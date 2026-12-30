@@ -50,7 +50,7 @@ jobs:
             "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
           fi
 
-          mkdir -p app/src/main/java/ru/voicenote/app app/src/main/res/values app/src/main/res/xml app/src/main/res/menu app/src/main/res/layout app/src/main/res/drawable
+          mkdir -p app/src/main/java/ru/voicenote/app app/src/main/res/values app/src/main/res/xml app/src/main/res/layout app/src/main/res/drawable
 
           cat > settings.gradle.kts << 'EOF'
           pluginManagement {
@@ -98,8 +98,8 @@ jobs:
                   applicationId = "ru.voicenote.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 17
-                  versionName = "10.0"
+                  versionCode = 18
+                  versionName = "11.0"
               }
 
               signingConfigs {
@@ -135,12 +135,7 @@ jobs:
               implementation("androidx.core:core-ktx:1.13.1")
               implementation("androidx.appcompat:appcompat:1.7.0")
               implementation("com.google.android.material:material:1.12.0")
-              implementation("androidx.fragment:fragment-ktx:1.8.2")
               implementation("androidx.activity:activity-ktx:1.9.0")
-              implementation("androidx.recyclerview:recyclerview:1.3.2")
-              implementation("androidx.constraintlayout:constraintlayout:2.1.4")
-              implementation("androidx.work:work-runtime-ktx:2.9.0")
-              implementation("androidx.security:security-crypto:1.1.0-alpha06")
           }
           EOF
 
@@ -152,190 +147,8 @@ jobs:
                   <item name="colorSecondary">#22D3EE</item>
                   <item name="android:statusBarColor">#070B14</item>
                   <item name="android:navigationBarColor">#070B14</item>
-                  <item name="android:windowLightStatusBar">false</item>
               </style>
           </resources>
-          EOF
-
-          cat > app/src/main/res/menu/nav_menu.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <menu xmlns:android="http://schemas.android.com/apk/res/android">
-              <item android:id="@+id/nav_notes" android:icon="@drawable/ic_note" android:title="Заметки" />
-              <item android:id="@+id/nav_record" android:icon="@drawable/ic_mic" android:title="Запись" />
-              <item android:id="@+id/nav_settings" android:icon="@drawable/ic_settings" android:title="Настройки" />
-          </menu>
-          EOF
-
-          cat > app/src/main/res/drawable/ic_note.xml << 'EOF'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="24dp" android:height="24dp"
-              android:viewportWidth="24" android:viewportHeight="24">
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M6,2h9l5,5v13H6V2zM14,3.5V8h4.5L14,3.5zM8,12h8v2H8v-2zM8,16h5v2H8v-2z"/>
-          </vector>
-          EOF
-
-          cat > app/src/main/res/drawable/ic_mic.xml << 'EOF'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="24dp" android:height="24dp"
-              android:viewportWidth="24" android:viewportHeight="24">
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M12,14a3,3 0 0 0 3,-3V5a3,3 0 0 0 -6,0v6a3,3 0 0 0 3,3zM17,11h2a5,5 0 0 1 -4,4.9V19h3v2H6v-2h3v-3.1A5,5 0 0 1 5,11h2a3,3 0 0 0 3,3 3,3 0 0 0 3,-3 3,3 0 0 0 3,3 3,3 0 0 0 3,-3z"/>
-          </vector>
-          EOF
-
-          cat > app/src/main/res/drawable/ic_settings.xml << 'EOF'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="24dp" android:height="24dp"
-              android:viewportWidth="24" android:viewportHeight="24">
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M19.14,12.94a7.5,7.5 0 0 0 0.06,-0.94 7.5,7.5 0 0 0 -0.06,-0.94l2.03,-1.58a0.5,0.5 0 0 0 0.12,-0.64l-1.92,-3.32a0.5,0.5 0 0 0 -0.6,-0.22l-2.39,0.96a7,7 0 0 0 -1.62,-0.94L14.4,2.8a0.5,0.5 0 0 0 -0.5,-0.4h-3.8a0.5,0.5 0 0 0 -0.5,0.4L9.3,5.24a7,7 0 0 0 -1.62,0.94L5.29,5.22a0.5,0.5 0 0 0 -0.6,0.22L2.77,8.76a0.5,0.5 0 0 0 0.12,0.64L4.92,10.98a7.5,7.5 0 0 0 0,1.88L2.89,14.44a0.5,0.5 0 0 0 -0.12,0.64l1.92,3.32a0.5,0.5 0 0 0 0.6,0.22l2.39,-0.96a7,7 0 0 0 1.62,0.94l0.3,2.44a0.5,0.5 0 0 0 0.5,0.4h3.8a0.5,0.5 0 0 0 0.5,-0.4l0.3,-2.44a7,7 0 0 0 1.62,-0.94l2.39,0.96a0.5,0.5 0 0 0 0.6,-0.22l1.92,-3.32a0.5,0.5 0 0 0 -0.12,-0.64l-2.03,-1.62zM12,15.5A3.5,3.5 0 1 1 15.5,12 3.5,3.5 0 0 1 12,15.5z"/>
-          </vector>
-          EOF
-
-          cat > app/src/main/res/layout/activity_main.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              xmlns:app="http://schemas.android.com/apk/res-auto"
-              android:orientation="vertical"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:background="#070B14">
-              <FrameLayout
-                  android:id="@+id/container"
-                  android:layout_width="match_parent"
-                  android:layout_height="0dp"
-                  android:layout_weight="1" />
-              <com.google.android.material.bottomnavigation.BottomNavigationView
-                  android:id="@+id/bottom_nav"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:background="#0D1424"
-                  app:itemIconTint="#8A99B5"
-                  app:itemTextColor="#8A99B5"
-                  app:labelVisibilityMode="labeled"
-                  app:menu="@menu/nav_menu" />
-          </LinearLayout>
-          EOF
-
-          cat > app/src/main/res/layout/fragment_notes.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:orientation="vertical"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:padding="16dp">
-              <LinearLayout
-                  android:orientation="horizontal"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:gravity="center_vertical">
-                  <EditText
-                      android:id="@+id/input"
-                      android:layout_width="0dp"
-                      android:layout_height="wrap_content"
-                      android:layout_weight="1"
-                      android:hint="Новая заметка..."
-                      android:textColor="#F8FAFC"
-                      android:textColorHint="#8A99B5" />
-                  <Button
-                      android:id="@+id/add"
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="+" />
-              </LinearLayout>
-              <LinearLayout
-                  android:orientation="horizontal"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:paddingTop="8dp">
-                  <Button android:id="@+id/photo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Фото" />
-                  <Button android:id="@+id/location" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Место" />
-                  <EditText
-                      android:id="@+id/search"
-                      android:layout_width="0dp"
-                      android:layout_height="wrap_content"
-                      android:layout_weight="1"
-                      android:hint="Поиск..."
-                      android:textColor="#F8FAFC"
-                      android:textColorHint="#8A99B5" />
-              </LinearLayout>
-              <ScrollView
-                  android:layout_width="match_parent"
-                  android:layout_height="match_parent"
-                  android:paddingTop="12dp">
-                  <LinearLayout
-                      android:id="@+id/list"
-                      android:orientation="vertical"
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content" />
-              </ScrollView>
-          </LinearLayout>
-          EOF
-
-          cat > app/src/main/res/layout/fragment_record.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:orientation="vertical"
-              android:gravity="center"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:padding="24dp">
-              <TextView
-                  android:id="@+id/timer"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:text="00:00"
-                  android:textSize="48sp"
-                  android:textColor="#F8FAFC" />
-              <TextView
-                  android:id="@+id/status"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:text="Готово к записи"
-                  android:textColor="#8A99B5"
-                  android:paddingTop="8dp" />
-              <Button
-                  android:id="@+id/record_btn"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="32dp"
-                  android:text="🎤 Записать" />
-          </LinearLayout>
-          EOF
-
-          cat > app/src/main/res/layout/fragment_settings.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:orientation="vertical"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:padding="24dp">
-              <TextView
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:text="Настройки"
-                  android:textSize="24sp"
-                  android:textColor="#F8FAFC" />
-              <Button
-                  android:id="@+id/set_password"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="16dp"
-                  android:text="Задать пароль шифрования" />
-              <Button
-                  android:id="@+id/clear_all"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="12dp"
-                  android:text="Очистить все заметки" />
-              <TextView
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="24dp"
-                  android:text="VoiceNote RU 10.0\nAES-256-GCM шифрование заметок.\nКамера и геолокация для каждой заметки."
-                  android:textColor="#8A99B5" />
-          </LinearLayout>
           EOF
 
           cat > app/src/main/res/xml/file_paths.xml << 'EOF'
@@ -350,7 +163,6 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
               <uses-permission android:name="android.permission.CAMERA" />
@@ -366,10 +178,6 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
-                  <service
-                      android:name=".RecordingService"
-                      android:exported="false"
-                      android:foregroundServiceType="microphone" />
                   <provider
                       android:name="androidx.core.content.FileProvider"
                       android:authorities="${applicationId}.fileprovider"
@@ -465,19 +273,18 @@ jobs:
               var audioPath: String = "",
               var photoPath: String = "",
               var lat: String = "",
-              var lon: String = "",
-              var favorite: Boolean = false
+              var lon: String = ""
           ) {
               fun toJson() = JSONObject().apply {
                   put("text", text); put("time", time)
                   put("audioPath", audioPath); put("photoPath", photoPath)
-                  put("lat", lat); put("lon", lon); put("favorite", favorite)
+                  put("lat", lat); put("lon", lon)
               }
               companion object {
                   fun fromJson(o: JSONObject) = Note(
                       o.optString("text"), o.optString("time"),
                       o.optString("audioPath"), o.optString("photoPath"),
-                      o.optString("lat"), o.optString("lon"), o.optBoolean("favorite")
+                      o.optString("lat"), o.optString("lon")
                   )
               }
           }
@@ -523,62 +330,39 @@ jobs:
           }
           EOF
 
-          cat > app/src/main/java/ru/voicenote/app/RecordingService.kt << 'EOF'
+          cat > app/src/main/java/ru/voicenote/app/AudioRecorder.kt << 'EOF'
           package ru.voicenote.app
 
-          import android.app.*
-          import android.content.Context
-          import android.content.Intent
           import android.media.AudioFormat
           import android.media.AudioRecord
           import android.media.MediaRecorder
-          import android.os.Build
-          import android.os.IBinder
-          import androidx.core.app.NotificationCompat
           import java.io.File
           import java.io.RandomAccessFile
           import java.nio.ByteBuffer
           import java.nio.ByteOrder
           import kotlin.concurrent.thread
 
-          class RecordingService : Service() {
-              private var audioRecord: AudioRecord? = null
+          class AudioRecorder(private val outFile: File) {
               @Volatile private var running = false
-              private var thread: Thread? = null
-              private var file: File? = null
+              private var audioRecord: AudioRecord? = null
+              private var worker: Thread? = null
 
-              override fun onBind(intent: Intent?): IBinder? = null
-
-              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-                  when (intent?.action) {
-                      ACTION_START -> startRecording()
-                      ACTION_STOP -> stopRecording()
-                  }
-                  return START_NOT_STICKY
-              }
-
-              private fun startRecording() {
-                  if (running) return
-                  file = File(filesDir, "audio_${System.currentTimeMillis()}.wav")
+              fun start(): Boolean {
                   val sr = 16000
                   val minBuf = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
                   val bufSize = maxOf(minBuf, 3200)
-                  audioRecord = AudioRecord(MediaRecorder.AudioSource.MIC, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize)
+                  audioRecord = AudioRecord(
+                      MediaRecorder.AudioSource.MIC, sr,
+                      AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize
+                  )
+                  if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
+                      return false
+                  }
                   audioRecord?.startRecording()
                   running = true
-
-                  createChannel()
-                  val notif = NotificationCompat.Builder(this, CHANNEL_ID)
-                      .setContentTitle("VoiceNote RU")
-                      .setContentText("Идёт запись")
-                      .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                      .setOngoing(true)
-                      .build()
-                  startForeground(1, notif, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-
-                  thread = thread {
+                  worker = thread(name = "wav-recorder") {
                       val pcm = ByteArray(bufSize)
-                      RandomAccessFile(file, "rw").use { raf ->
+                      RandomAccessFile(outFile, "rw").use { raf ->
                           raf.setLength(0)
                           raf.write(ByteArray(44))
                           var total = 0L
@@ -590,17 +374,15 @@ jobs:
                           raf.write(wavHeader(total.toInt(), sr))
                       }
                   }
+                  return true
               }
 
-              private fun stopRecording() {
+              fun stop() {
                   running = false
                   try { audioRecord?.stop() } catch (_: Exception) {}
                   try { audioRecord?.release() } catch (_: Exception) {}
                   audioRecord = null
-                  try { thread?.join(600) } catch (_: Exception) {}
-                  sendBroadcast(Intent(ACTION_DONE).putExtra(EXTRA_PATH, file?.absolutePath ?: ""))
-                  stopForeground(STOP_FOREGROUND_REMOVE)
-                  stopSelf()
+                  try { worker?.join(600) } catch (_: Exception) {}
               }
 
               private fun wavHeader(dataSize: Int, sr: Int): ByteArray {
@@ -613,28 +395,6 @@ jobs:
                   b.put("data".toByteArray()); b.putInt(dataSize)
                   return b.array()
               }
-
-              private fun createChannel() {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      val ch = NotificationChannel(CHANNEL_ID, "Запись", NotificationManager.IMPORTANCE_LOW)
-                      getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
-                  }
-              }
-
-              companion object {
-                  const val ACTION_START = "rec.start"
-                  const val ACTION_STOP = "rec.stop"
-                  const val ACTION_DONE = "rec.done"
-                  const val EXTRA_PATH = "path"
-                  const val CHANNEL_ID = "rec_channel"
-
-                  fun start(ctx: Context) {
-                      ctx.startForegroundService(Intent(ctx, RecordingService::class.java).setAction(ACTION_START))
-                  }
-                  fun stop(ctx: Context) {
-                      ctx.startService(Intent(ctx, RecordingService::class.java).setAction(ACTION_STOP))
-                  }
-              }
           }
           EOF
 
@@ -642,277 +402,575 @@ jobs:
           package ru.voicenote.app
 
           import android.Manifest
-          import android.app.NotificationChannel
-          import android.app.NotificationManager
-          import android.content.pm.PackageManager
-          import android.os.Build
-          import android.os.Bundle
-          import androidx.appcompat.app.AppCompatActivity
-          import androidx.core.content.ContextCompat
-          import androidx.fragment.app.Fragment
-          import com.google.android.material.bottomnavigation.BottomNavigationView
-
-          class MainActivity : AppCompatActivity() {
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-                  setContentView(R.layout.activity_main)
-                  createChannel()
-                  val nav = findViewById<BottomNavigationView>(R.id.bottom_nav)
-                  nav.setOnItemSelectedListener { item ->
-                      val f: Fragment = when (item.itemId) {
-                          R.id.nav_record -> RecordFragment()
-                          R.id.nav_settings -> SettingsFragment()
-                          else -> NotesFragment()
-                      }
-                      supportFragmentManager.beginTransaction()
-                          .setCustomAnimations(android.R.anim.fade_in, android.R.anim.fade_out)
-                          .replace(R.id.container, f).commit()
-                      true
-                  }
-                  if (savedInstanceState == null) nav.selectedItemId = R.id.nav_notes
-                  if (Build.VERSION.SDK_INT >= 33 &&
-                      ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                      requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 10)
-                  }
-              }
-
-              private fun createChannel() {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      val ch = NotificationChannel("voicenote_channel", "Напоминания", NotificationManager.IMPORTANCE_DEFAULT)
-                      getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
-                  }
-              }
-          }
-          EOF
-
-          cat > app/src/main/java/ru/voicenote/app/NotesFragment.kt << 'EOF'
-          package ru.voicenote.app
-
-          import android.Manifest
           import android.app.AlertDialog
           import android.content.Context
+          import android.content.Intent
           import android.content.pm.PackageManager
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
           import android.location.LocationManager
-          import android.os.Bundle
-          import android.view.LayoutInflater
-          import android.view.View
-          import android.view.ViewGroup
-          import android.widget.Button
-          import android.widget.EditText
-          import android.widget.LinearLayout
-          import android.widget.TextView
-          import android.widget.Toast
-          import androidx.activity.result.contract.ActivityResultContracts
-          import androidx.core.content.ContextCompat
-          import androidx.core.content.FileProvider
-          import androidx.fragment.app.Fragment
-          import java.io.File
-          import java.text.SimpleDateFormat
-          import java.util.Date
-          import java.util.Locale
-
-          class NotesFragment : Fragment() {
-              private lateinit var input: EditText
-              private lateinit var search: EditText
-              private lateinit var list: LinearLayout
-              private lateinit var store: NotesStore
-              private var notes: MutableList<Note> = mutableListOf()
-              private var key: javax.crypto.SecretKey? = null
-              private var query = ""
-              private var lastPhoto: File? = null
-
-              private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-                  if (ok) {
-                      notes.add(0, Note(text = input.text.toString().trim(), time = now(), photoPath = lastPhoto?.absolutePath ?: ""))
-                      store.save(notes, key); input.setText(""); render()
-                  }
-              }
-
-              override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-                  val v = inflater.inflate(R.layout.fragment_notes, container, false)
-                  input = v.findViewById(R.id.input)
-                  search = v.findViewById(R.id.search)
-                  list = v.findViewById(R.id.list)
-                  store = NotesStore(requireContext())
-                  if (CryptoManager.isPasswordSet(requireContext())) askPassword()
-                  else { notes = store.load(null); render() }
-
-                  v.findViewById<Button>(R.id.add).setOnClickListener {
-                      val t = input.text.toString().trim()
-                      if (t.isNotEmpty()) {
-                          notes.add(0, Note(text = t, time = now()))
-                          store.save(notes, key); input.setText(""); render()
-                      }
-                  }
-                  v.findViewById<Button>(R.id.photo).setOnClickListener { takePhoto() }
-                  v.findViewById<Button>(R.id.location).setOnClickListener { attachLocation() }
-                  search.addTextChangedListener(object : android.text.TextWatcher {
-                      override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                      override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { query = s?.toString()?.lowercase() ?: ""; render() }
-                      override fun afterTextChanged(s: android.text.Editable?) {}
-                  })
-                  return v
-              }
-
-              private fun askPassword() {
-                  val ed = EditText(requireContext()).apply { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD; hint = "Пароль" }
-                  AlertDialog.Builder(requireContext())
-                      .setTitle("Введите пароль")
-                      .setView(ed)
-                      .setCancelable(false)
-                      .setPositiveButton("OK") { _, _ ->
-                          key = CryptoManager.getKey(requireContext(), ed.text.toString())
-                          if (key == null) Toast.makeText(requireContext(), "Неверный пароль", Toast.LENGTH_SHORT).show()
-                          else { notes = store.load(key); render() }
-                      }.show()
-              }
-
-              private fun takePhoto() {
-                  val f = File(requireContext().filesDir, "photo_${System.currentTimeMillis()}.jpg")
-                  lastPhoto = f
-                  val uri = FileProvider.getUriForFile(requireContext(), requireContext().packageName + ".fileprovider", f)
-                  camera.launch(uri)
-              }
-
-              private fun attachLocation() {
-                  val ctx = requireContext()
-                  if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                      requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 20); return
-                  }
-                  val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-                  val loc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-                  if (loc != null) {
-                      notes.add(0, Note(text = input.text.toString().trim(), time = now(), lat = loc.latitude.toString(), lon = loc.longitude.toString()))
-                      store.save(notes, key); input.setText(""); render()
-                  } else Toast.makeText(ctx, "Локация недоступна", Toast.LENGTH_SHORT).show()
-              }
-
-              private fun now() = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date())
-
-              private fun render() {
-                  list.removeAllViews()
-                  notes.filter { it.text.lowercase().contains(query) }.forEach { n ->
-                      val card = LinearLayout(requireContext()).apply {
-                          orientation = LinearLayout.VERTICAL
-                          setPadding(28, 20, 28, 20)
-                          setBackgroundColor(android.graphics.Color.parseColor("#121B30"))
-                      }
-                      val meta = TextView(requireContext()).apply {
-                          text = n.time + (if (n.lat.isNotBlank()) " · ${n.lat}, ${n.lon}" else "")
-                          setTextColor(android.graphics.Color.parseColor("#22D3EE")); textSize = 12f
-                      }
-                      val body = TextView(requireContext()).apply {
-                          text = if (n.text.isBlank()) "Голосовая заметка" else n.text
-                          setTextColor(android.graphics.Color.WHITE); textSize = 16f
-                      }
-                      val actions = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL }
-                      if (n.audioPath.isNotBlank()) actions.addView(Button(requireContext()).apply { text = "▶"; setOnClickListener { play(n.audioPath) } })
-                      actions.addView(Button(requireContext()).apply { text = "Удалить"; setOnClickListener { notes.remove(n); store.save(notes, key); render() } })
-                      card.addView(meta); card.addView(body); card.addView(actions)
-                      list.addView(card)
-                  }
-              }
-
-              private fun play(path: String) {
-                  try { val mp = android.media.MediaPlayer(); mp.setDataSource(path); mp.prepare(); mp.start() } catch (_: Exception) {}
-              }
-          }
-          EOF
-
-          cat > app/src/main/java/ru/voicenote/app/RecordFragment.kt << 'EOF'
-          package ru.voicenote.app
-
-          import android.Manifest
-          import android.content.pm.PackageManager
+          import android.media.MediaPlayer
+          import android.os.Build
           import android.os.Bundle
           import android.os.Handler
           import android.os.Looper
-          import android.view.LayoutInflater
+          import android.text.InputType
+          import android.view.Gravity
           import android.view.View
           import android.view.ViewGroup
-          import android.widget.Button
-          import android.widget.TextView
+          import android.view.animation.AlphaAnimation
+          import android.widget.*
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.appcompat.app.AppCompatActivity
           import androidx.core.content.ContextCompat
-          import androidx.fragment.app.Fragment
-          import java.util.Locale
+          import androidx.core.content.FileProvider
+          import java.io.File
+          import java.text.SimpleDateFormat
+          import java.util.*
 
-          class RecordFragment : Fragment() {
-              private lateinit var timer: TextView
-              private lateinit var status: TextView
-              private var recording = false
-              private val handler = Handler(Looper.getMainLooper())
-              private var sec = 0
+          class MainActivity : AppCompatActivity() {
+              private lateinit var content: FrameLayout
+              private lateinit var nav: LinearLayout
+              private var currentTab = "notes"
 
-              override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-                  val v = inflater.inflate(R.layout.fragment_record, container, false)
-                  timer = v.findViewById(R.id.timer)
-                  status = v.findViewById(R.id.status)
-                  v.findViewById<Button>(R.id.record_btn).setOnClickListener { if (recording) stop() else start() }
-                  return v
+              private var darkTheme = true
+              private var accent = Color.parseColor("#6366F1")
+              private var fontSize = 16f
+
+              private var recorder: AudioRecorder? = null
+              private var recordFile: File? = null
+              private var isRecording = false
+              private var player: MediaPlayer? = null
+
+              private var notes: MutableList<Note> = mutableListOf()
+              private lateinit var store: NotesStore
+              private var key: javax.crypto.SecretKey? = null
+
+              private lateinit var input: EditText
+              private lateinit var listContainer: LinearLayout
+              private lateinit var search: EditText
+              private lateinit var timerText: TextView
+              private lateinit var statusText: TextView
+
+              private val timerHandler = Handler(Looper.getMainLooper())
+              private var seconds = 0
+
+              private val audioPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                  if (granted) startRecording() else toast("Нужно разрешение на микрофон")
+              }
+              private val locPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                  if (granted) attachLocation() else toast("Нужно разрешение на геолокацию")
+              }
+              private val camPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                  if (granted) takePhoto() else toast("Нужно разрешение на камеру")
+              }
+              private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+                  if (ok) {
+                      notes.add(0, Note(text = input.text.toString().trim(), time = now(), photoPath = lastPhoto?.absolutePath ?: ""))
+                      store.save(notes, key); input.setText(""); renderNotes()
+                  }
+              }
+              private var lastPhoto: File? = null
+
+              private fun bg() = if (darkTheme) Color.parseColor("#070B14") else Color.parseColor("#F4F7FC")
+              private fun surface() = if (darkTheme) Color.parseColor("#0D1424") else Color.WHITE
+              private fun card() = if (darkTheme) Color.parseColor("#121B30") else Color.WHITE
+              private fun border() = if (darkTheme) Color.parseColor("#1E2A45") else Color.parseColor("#E2E8F0")
+              private fun textColor() = if (darkTheme) Color.parseColor("#F8FAFC") else Color.parseColor("#0F172A")
+              private fun muted() = if (darkTheme) Color.parseColor("#8A99B5") else Color.parseColor("#64748B")
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  val prefs = getSharedPreferences("prefs", MODE_PRIVATE)
+                  darkTheme = prefs.getBoolean("dark", true)
+                  accent = prefs.getInt("accent", Color.parseColor("#6366F1"))
+                  fontSize = prefs.getFloat("fontSize", 16f)
+
+                  store = NotesStore(this)
+                  if (CryptoManager.isPasswordSet(this)) askPassword() else notes = store.load(null)
+
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundColor(bg())
+                  }
+
+                  val header = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      setPadding(32, 30, 32, 12)
+                  }
+                  val logo = TextView(this).apply {
+                      text = "🎙"
+                      textSize = 20f
+                      gravity = Gravity.CENTER
+                      background = GradientDrawable().apply {
+                          shape = GradientDrawable.OVAL
+                          colors = intArrayOf(accent, Color.parseColor("#22D3EE"))
+                          gradientType = GradientDrawable.LINEAR_GRADIENT
+                          orientation = GradientDrawable.Orientation.TL_BR
+                      }
+                      layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+                  }
+                  val title = TextView(this).apply {
+                      text = "VoiceNote RU"
+                      textSize = 20f
+                      typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                      setTextColor(textColor())
+                      setPadding(14, 0, 0, 0)
+                  }
+                  header.addView(logo); header.addView(title)
+
+                  content = FrameLayout(this).apply {
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+                  }
+
+                  nav = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      setBackgroundColor(surface())
+                      setPadding(12, 8, 12, 16)
+                      elevation = 12f
+                  }
+                  addTab("notes", "Заметки", nav)
+                  addTab("record", "Запись", nav)
+                  addTab("settings", "Настройки", nav)
+
+                  root.addView(header); root.addView(content); root.addView(nav)
+                  setContentView(root)
+
+                  switchTab("notes")
               }
 
-              private fun start() {
-                  val ctx = requireContext()
-                  if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                      requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 30); return
+              private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+              private fun addTab(id: String, label: String, parent: LinearLayout) {
+                  val tv = TextView(this).apply {
+                      text = label
+                      textSize = 12f
+                      typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                      gravity = Gravity.CENTER
+                      setPadding(12, 10, 12, 10)
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                      setOnClickListener { switchTab(id) }
                   }
-                  RecordingService.start(ctx)
-                  recording = true
-                  status.text = "Идёт запись..."
-                  sec = 0
-                  handler.post(object : Runnable {
+                  parent.addView(tv)
+                  if (id == "notes") tabNotes = tv
+              }
+              private lateinit var tabNotes: TextView
+              private var tabRecord: TextView? = null
+              private var tabSettings: TextView? = null
+
+              private fun switchTab(tab: String) {
+                  if (isRecording) stopRecording()
+                  currentTab = tab
+                  updateTabs()
+                  content.removeAllViews()
+                  when (tab) {
+                      "notes" -> buildNotes()
+                      "record" -> buildRecord()
+                      "settings" -> buildSettings()
+                  }
+                  val anim = AlphaAnimation(0f, 1f); anim.duration = 180
+                  content.startAnimation(anim)
+              }
+
+              private fun updateTabs() {
+                  for (i in 0 until nav.childCount) {
+                      val v = nav.getChildAt(i) as TextView
+                      val selected = (i == 0 && currentTab == "notes") ||
+                              (i == 1 && currentTab == "record") ||
+                              (i == 2 && currentTab == "settings")
+                      v.setTextColor(if (selected) Color.WHITE else muted())
+                      v.background = GradientDrawable().apply {
+                          cornerRadius = 14f
+                          setColor(if (selected) accent else Color.TRANSPARENT)
+                      }
+                  }
+              }
+
+              // ================== ЗАМЕТКИ ==================
+              private fun buildNotes() {
+                  val wrap = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(28, 4, 28, 12)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                  }
+
+                  val row = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                  }
+                  input = EditText(this).apply {
+                      hint = "Введите заметку..."
+                      textSize = 14f
+                      setHintTextColor(muted())
+                      setTextColor(textColor())
+                      background = GradientDrawable().apply {
+                          setColor(card())
+                          cornerRadius = 16f
+                          setStroke(2, border())
+                      }
+                      setPadding(20, 12, 20, 12)
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+                  val add = TextView(this).apply {
+                      text = "＋"
+                      textSize = 24f
+                      gravity = Gravity.CENTER
+                      setTextColor(Color.WHITE)
+                      background = GradientDrawable().apply { cornerRadius = 16f; setColor(accent) }
+                      layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply { setMargins(8, 0, 0, 0) }
+                      setOnClickListener {
+                          val t = input.text.toString().trim()
+                          if (t.isNotEmpty()) {
+                              notes.add(0, Note(text = t, time = now()))
+                              store.save(notes, key); input.setText(""); renderNotes()
+                          }
+                      }
+                  }
+                  row.addView(input); row.addView(add)
+
+                  val tools = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      setPadding(0, 8, 0, 0)
+                  }
+                  val photoBtn = toolBtn("Фото") { checkPermCamera() }
+                  val locBtn = toolBtn("Место") { checkPermLocation() }
+                  search = EditText(this).apply {
+                      hint = "Поиск..."
+                      textSize = 13f
+                      setHintTextColor(muted())
+                      setTextColor(textColor())
+                      background = GradientDrawable().apply {
+                          setColor(card())
+                          cornerRadius = 14f
+                          setStroke(2, border())
+                      }
+                      setPadding(18, 10, 18, 10)
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(8, 0, 0, 0) }
+                      addTextChangedListener(object : android.text.TextWatcher {
+                          override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                          override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { renderNotes() }
+                          override fun afterTextChanged(s: android.text.Editable?) {}
+                      })
+                  }
+                  tools.addView(photoBtn); tools.addView(locBtn); tools.addView(search)
+
+                  val scroll = ScrollView(this).apply {
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                  }
+                  listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  scroll.addView(listContainer)
+
+                  wrap.addView(row); wrap.addView(tools); wrap.addView(scroll)
+                  content.addView(wrap)
+                  renderNotes()
+              }
+
+              private fun toolBtn(text: String, onClick: () -> Unit): TextView =
+                  TextView(this).apply {
+                      this.text = text
+                      textSize = 12f
+                      typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                      setTextColor(Color.WHITE)
+                      gravity = Gravity.CENTER
+                      setPadding(18, 10, 18, 10)
+                      background = GradientDrawable().apply { cornerRadius = 14f; setColor(accent) }
+                      setOnClickListener { onClick() }
+                  }
+
+              private fun renderNotes() {
+                  listContainer.removeAllViews()
+                  val q = search?.text?.toString()?.lowercase() ?: ""
+                  notes.filter { it.text.lowercase().contains(q) }.forEach { n ->
+                      val cardView = LinearLayout(this).apply {
+                          orientation = LinearLayout.VERTICAL
+                          background = GradientDrawable().apply {
+                              setColor(card()); cornerRadius = 22f; setStroke(2, border())
+                          }
+                          setPadding(24, 18, 24, 18)
+                          layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                              setMargins(0, 0, 0, 10)
+                          }
+                      }
+                      val meta = TextView(this).apply {
+                          text = n.time + (if (n.lat.isNotBlank()) " · ${n.lat}, ${n.lon}" else "")
+                          setTextColor(Color.parseColor("#22D3EE")); textSize = 11f
+                      }
+                      val body = TextView(this).apply {
+                          text = if (n.text.isBlank()) "Голосовая заметка" else n.text
+                          setTextColor(textColor()); textSize = fontSize
+                          setPadding(0, 6, 0, 0)
+                      }
+                      val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 8, 0, 0) }
+                      if (n.audioPath.isNotBlank()) actions.addView(iconBtn("▶") { play(n.audioPath) })
+                      actions.addView(iconBtn("✎") { editNote(n) })
+                      actions.addView(iconBtn("➦") { shareNote(n) })
+                      actions.addView(iconBtn("🗑") { notes.remove(n); store.save(notes, key); renderNotes() })
+                      cardView.addView(meta); cardView.addView(body); cardView.addView(actions)
+                      listContainer.addView(cardView)
+                  }
+              }
+
+              private fun iconBtn(icon: String, onClick: () -> Unit): TextView =
+                  TextView(this).apply {
+                      text = icon
+                      textSize = 15f
+                      gravity = Gravity.CENTER
+                      setTextColor(accent)
+                      background = GradientDrawable().apply {
+                          shape = GradientDrawable.OVAL
+                          setColor(Color.argb(30, Color.red(accent), Color.green(accent), Color.blue(accent)))
+                      }
+                      layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply { setMargins(0, 0, 8, 0) }
+                      setOnClickListener { onClick() }
+                  }
+
+              private fun editNote(n: Note) {
+                  val ed = EditText(this).apply { setText(n.text); setSelection(n.text.length) }
+                  AlertDialog.Builder(this).setTitle("Редактировать").setView(ed)
+                      .setPositiveButton("Сохранить") { _, _ ->
+                          n.text = ed.text.toString().trim()
+                          store.save(notes, key); renderNotes()
+                      }.setNegativeButton("Отмена", null).show()
+              }
+
+              private fun shareNote(n: Note) {
+                  val intent = Intent(Intent.ACTION_SEND).apply {
+                      type = "text/plain"
+                      putExtra(Intent.EXTRA_TEXT, n.text)
+                  }
+                  startActivity(Intent.createChooser(intent, "Поделиться"))
+              }
+
+              private fun play(path: String) {
+                  try {
+                      player?.release()
+                      player = MediaPlayer().apply { setDataSource(path); prepare(); start() }
+                  } catch (_: Exception) {}
+              }
+
+              private fun checkPermCamera() {
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) takePhoto()
+                  else camPerm.launch(Manifest.permission.CAMERA)
+              }
+
+              private fun takePhoto() {
+                  val f = File(filesDir, "photo_${System.currentTimeMillis()}.jpg")
+                  lastPhoto = f
+                  val uri = FileProvider.getUriForFile(this, packageName + ".fileprovider", f)
+                  camera.launch(uri)
+              }
+
+              private fun checkPermLocation() {
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) attachLocation()
+                  else locPerm.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+              }
+
+              private fun attachLocation() {
+                  val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                  val loc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                  if (loc != null) {
+                      notes.add(0, Note(text = input.text.toString().trim(), time = now(), lat = loc.latitude.toString(), lon = loc.longitude.toString()))
+                      store.save(notes, key); input.setText(""); renderNotes()
+                  } else toast("Локация недоступна")
+              }
+
+              // ================== ЗАПИСЬ ==================
+              private fun buildRecord() {
+                  val wrap = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER_HORIZONTAL
+                      setPadding(40, 60, 40, 40)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                  }
+                  timerText = TextView(this).apply {
+                      text = "00:00"
+                      textSize = 42f
+                      typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                      setTextColor(textColor())
+                      gravity = Gravity.CENTER
+                  }
+                  statusText = TextView(this).apply {
+                      text = "Готово к записи"
+                      textSize = 13f
+                      setTextColor(muted())
+                      setPadding(0, 8, 0, 32)
+                      gravity = Gravity.CENTER
+                  }
+                  val btn = TextView(this).apply {
+                      text = "🎤 Записать"
+                      textSize = 18f
+                      gravity = Gravity.CENTER
+                      setTextColor(Color.WHITE)
+                      background = GradientDrawable().apply {
+                          cornerRadius = 32f
+                          setColor(accent)
+                      }
+                      layoutParams = LinearLayout.LayoutParams(dp(220), dp(64))
+                      setOnClickListener { if (isRecording) stopRecording() else checkPermAudio() }
+                  }
+                  val hint = TextView(this).apply {
+                      text = "Запись сохранится в файл и появится в заметках."
+                      textSize = 12f
+                      setTextColor(muted())
+                      gravity = Gravity.CENTER
+                      setPadding(0, 32, 0, 0)
+                  }
+                  wrap.addView(timerText); wrap.addView(statusText); wrap.addView(btn); wrap.addView(hint)
+                  content.addView(wrap)
+              }
+
+              private fun checkPermAudio() {
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
+                  else audioPerm.launch(Manifest.permission.RECORD_AUDIO)
+              }
+
+              private fun startRecording() {
+                  val f = File(filesDir, "audio_${System.currentTimeMillis()}.wav")
+                  recordFile = f
+                  recorder = AudioRecorder(f)
+                  val ok = recorder?.start() ?: false
+                  if (!ok) {
+                      statusText?.text = "Микрофон недоступен"
+                      return
+                  }
+                  isRecording = true
+                  statusText?.text = "Идёт запись..."
+                  seconds = 0
+                  timerHandler.post(object : Runnable {
                       override fun run() {
-                          if (recording) {
-                              timer.text = String.format(Locale.getDefault(), "%02d:%02d", sec / 60, sec % 60)
-                              sec++
-                              handler.postDelayed(this, 1000)
+                          if (isRecording) {
+                              timerText?.text = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60, seconds % 60)
+                              seconds++
+                              timerHandler.postDelayed(this, 1000)
                           }
                       }
                   })
               }
 
-              private fun stop() {
-                  RecordingService.stop(requireContext())
-                  recording = false
-                  status.text = "Остановлено"
+              private fun stopRecording() {
+                  recorder?.stop()
+                  recorder = null
+                  isRecording = false
+                  timerHandler.removeCallbacksAndMessages(null)
+                  val f = recordFile
+                  if (f != null && f.exists() && f.length() > 44) {
+                      notes.add(0, Note(text = "", time = now(), audioPath = f.absolutePath))
+                      store.save(notes, key)
+                      statusText?.text = "Сохранено"
+                      switchTab("notes")
+                  } else {
+                      statusText?.text = "Запись пустая"
+                  }
               }
 
-              override fun onDestroyView() {
-                  super.onDestroyView()
-                  handler.removeCallbacksAndMessages(null)
-              }
-          }
-          EOF
+              // ================== НАСТРОЙКИ ==================
+              private fun buildSettings() {
+                  val wrap = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(28, 8, 28, 12)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                  }
+                  val header = TextView(this).apply {
+                      text = "Настройки"
+                      textSize = 22f
+                      typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                      setTextColor(textColor())
+                      setPadding(0, 0, 0, 16)
+                  }
+                  wrap.addView(header)
 
-          cat > app/src/main/java/ru/voicenote/app/SettingsFragment.kt << 'EOF'
-          package ru.voicenote.app
-
-          import android.app.AlertDialog
-          import android.os.Bundle
-          import android.text.InputType
-          import android.view.LayoutInflater
-          import android.view.View
-          import android.view.ViewGroup
-          import android.widget.Button
-          import android.widget.EditText
-          import android.widget.Toast
-          import androidx.fragment.app.Fragment
-
-          class SettingsFragment : Fragment() {
-              override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-                  val v = inflater.inflate(R.layout.fragment_settings, container, false)
-                  v.findViewById<Button>(R.id.set_password).setOnClickListener {
-                      val ed = EditText(requireContext()).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; hint = "Пароль" }
-                      AlertDialog.Builder(requireContext()).setTitle("Новый пароль").setView(ed)
+                  wrap.addView(settingRow("Тёмная тема", if (darkTheme) "Вкл" else "Выкл") {
+                      darkTheme = !darkTheme
+                      getSharedPreferences("prefs", MODE_PRIVATE).edit().putBoolean("dark", darkTheme).apply()
+                      recreate()
+                  })
+                  wrap.addView(settingRow("Размер текста", "${fontSize.toInt()}") {
+                      fontSize = when (fontSize.toInt()) { 14 -> 16f; 16 -> 18f; else -> 14f }
+                      getSharedPreferences("prefs", MODE_PRIVATE).edit().putFloat("fontSize", fontSize).apply()
+                      switchTab("notes")
+                  })
+                  wrap.addView(settingRow("Цвет акцента", String.format("#%06X", 0xFFFFFF and accent)) {
+                      showColorDialog()
+                  })
+                  wrap.addView(settingRow("Задать пароль шифрования", "") {
+                      val ed = EditText(this).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; hint = "Пароль" }
+                      AlertDialog.Builder(this).setTitle("Новый пароль").setView(ed)
                           .setPositiveButton("Сохранить") { _, _ ->
-                              CryptoManager.savePassword(requireContext(), ed.text.toString())
-                              Toast.makeText(requireContext(), "Пароль сохранён", Toast.LENGTH_SHORT).show()
+                              CryptoManager.savePassword(this, ed.text.toString())
+                              toast("Пароль сохранён")
                           }.setNegativeButton("Отмена", null).show()
+                  })
+                  wrap.addView(settingRow("Очистить все заметки", "") {
+                      notes.clear(); store.save(notes, null); renderNotes(); switchTab("notes")
+                  })
+                  val about = TextView(this).apply {
+                      text = "VoiceNote RU v11.0\nГолосовые и текстовые заметки.\nВсе данные хранятся на устройстве."
+                      textSize = 12f
+                      setTextColor(muted())
+                      setPadding(0, 24, 0, 0)
                   }
-                  v.findViewById<Button>(R.id.clear_all).setOnClickListener {
-                      NotesStore(requireContext()).save(emptyList(), null)
+                  wrap.addView(about)
+                  content.addView(wrap)
+              }
+
+              private fun settingRow(title: String, value: String, onClick: () -> Unit): LinearLayout {
+                  val row = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      background = GradientDrawable().apply {
+                          setColor(card()); cornerRadius = 18f; setStroke(2, border())
+                      }
+                      setPadding(24, 20, 24, 20)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          setMargins(0, 0, 0, 10)
+                      }
+                      setOnClickListener { onClick() }
                   }
-                  return v
+                  val t = TextView(this).apply {
+                      text = title
+                      textSize = 14f
+                      typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                      setTextColor(textColor())
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+                  val v = TextView(this).apply { text = value; textSize = 12f; setTextColor(muted()) }
+                  row.addView(t); row.addView(v)
+                  return row
+              }
+
+              private fun showColorDialog() {
+                  val input = EditText(this).apply { setText(String.format("#%06X", 0xFFFFFF and accent)) }
+                  AlertDialog.Builder(this).setTitle("Цвет (#RRGGBB)").setView(input)
+                      .setPositiveButton("Применить") { _, _ ->
+                          try {
+                              accent = Color.parseColor(input.text.toString().trim())
+                              getSharedPreferences("prefs", MODE_PRIVATE).edit().putInt("accent", accent).apply()
+                              recreate()
+                          } catch (_: Exception) { toast("Неверный цвет") }
+                      }.setNegativeButton("Отмена", null).show()
+              }
+
+              private fun askPassword() {
+                  val ed = EditText(this).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; hint = "Пароль" }
+                  AlertDialog.Builder(this).setTitle("Введите пароль").setView(ed).setCancelable(false)
+                      .setPositiveButton("OK") { _, _ ->
+                          key = CryptoManager.getKey(this, ed.text.toString())
+                          if (key == null) { toast("Неверный пароль"); finish() }
+                          else { notes = store.load(key); renderNotes() }
+                      }.show()
+              }
+
+              private fun now() = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date())
+
+              private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+              override fun onDestroy() {
+                  try { recorder?.stop() } catch (_: Exception) {}
+                  try { player?.release() } catch (_: Exception) {}
+                  super.onDestroy()
               }
           }
           EOF
@@ -939,6 +997,6 @@ jobs:
       - name: Publish APK to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v10.0.${{ github.run_number }}
-          name: VoiceNote RU v10.0.${{ github.run_number }}
+          tag_name: v11.0.${{ github.run_number }}
+          name: VoiceNote RU v11.0.${{ github.run_number }}
           files: app/build/outputs/apk/release/app-release.apk
