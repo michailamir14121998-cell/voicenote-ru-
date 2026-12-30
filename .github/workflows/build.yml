@@ -50,7 +50,7 @@ jobs:
             "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
           fi
 
-          mkdir -p app/src/main/java/ru/voicenote/app app/src/main/res/values app/src/main/res/xml app/src/main/res/menu app/src/main/res/layout
+          mkdir -p app/src/main/java/ru/voicenote/app app/src/main/res/values app/src/main/res/xml app/src/main/res/menu app/src/main/res/layout app/src/main/res/drawable app/src/main/res/anim
 
           cat > settings.gradle.kts << 'EOF'
           pluginManagement {
@@ -98,8 +98,8 @@ jobs:
                   applicationId = "ru.voicenote.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 15
-                  versionName = "8.0"
+                  versionCode = 17
+                  versionName = "10.0"
               }
 
               signingConfigs {
@@ -148,7 +148,11 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
               <style name="Theme.VoiceNote" parent="Theme.Material3.DayNight.NoActionBar">
+                  <item name="colorPrimary">#6366F1</item>
+                  <item name="colorSecondary">#22D3EE</item>
                   <item name="android:statusBarColor">#070B14</item>
+                  <item name="android:navigationBarColor">#070B14</item>
+                  <item name="android:windowLightStatusBar">false</item>
               </style>
           </resources>
           EOF
@@ -156,10 +160,37 @@ jobs:
           cat > app/src/main/res/menu/nav_menu.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <menu xmlns:android="http://schemas.android.com/apk/res/android">
-              <item android:id="@+id/nav_notes" android:title="Заметки" />
-              <item android:id="@+id/nav_record" android:title="Запись" />
-              <item android:id="@+id/nav_settings" android:title="Настройки" />
+              <item android:id="@+id/nav_notes" android:icon="@drawable/ic_note" android:title="Заметки" />
+              <item android:id="@+id/nav_record" android:icon="@drawable/ic_mic" android:title="Запись" />
+              <item android:id="@+id/nav_settings" android:icon="@drawable/ic_settings" android:title="Настройки" />
           </menu>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_note.xml << 'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M6,2h9l5,5v13H6V2zM14,3.5V8h4.5L14,3.5zM8,12h8v2H8v-2zM8,16h5v2H8v-2z"/>
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_mic.xml << 'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M12,14a3,3 0 0 0 3,-3V5a3,3 0 0 0 -6,0v6a3,3 0 0 0 3,3zM17,11h2a5,5 0 0 1 -4,4.9V19h3v2H6v-2h3v-3.1A5,5 0 0 1 5,11h2a3,3 0 0 0 3,3 3,3 0 0 0 3,-3 3,3 0 0 0 3,3 3,3 0 0 0 3,-3z"/>
+          </vector>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_settings.xml << 'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M19.14,12.94a7.5,7.5 0 0 0 0.06,-0.94 7.5,7.5 0 0 0 -0.06,-0.94l2.03,-1.58a0.5,0.5 0 0 0 0.12,-0.64l-1.92,-3.32a0.5,0.5 0 0 0 -0.6,-0.22l-2.39,0.96a7,7 0 0 0 -1.62,-0.94L14.4,2.8a0.5,0.5 0 0 0 -0.5,-0.4h-3.8a0.5,0.5 0 0 0 -0.5,0.4L9.3,5.24a7,7 0 0 0 -1.62,0.94L5.29,5.22a0.5,0.5 0 0 0 -0.6,0.22L2.77,8.76a0.5,0.5 0 0 0 0.12,0.64L4.92,10.98a7.5,7.5 0 0 0 0,1.88L2.89,14.44a0.5,0.5 0 0 0 -0.12,0.64l1.92,3.32a0.5,0.5 0 0 0 0.6,0.22l2.39,-0.96a7,7 0 0 0 1.62,0.94l0.3,2.44a0.5,0.5 0 0 0 0.5,0.4h3.8a0.5,0.5 0 0 0 0.5,-0.4l0.3,-2.44a7,7 0 0 0 1.62,-0.94l2.39,0.96a0.5,0.5 0 0 0 0.6,-0.22l1.92,-3.32a0.5,0.5 0 0 0 -0.12,-0.64l-2.03,-1.62zM12,15.5A3.5,3.5 0 1 1 15.5,12 3.5,3.5 0 0 1 12,15.5z"/>
+          </vector>
           EOF
 
           cat > app/src/main/res/layout/activity_main.xml << 'EOF'
@@ -168,7 +199,8 @@ jobs:
               xmlns:app="http://schemas.android.com/apk/res-auto"
               android:orientation="vertical"
               android:layout_width="match_parent"
-              android:layout_height="match_parent">
+              android:layout_height="match_parent"
+              android:background="#070B14">
               <FrameLayout
                   android:id="@+id/container"
                   android:layout_width="match_parent"
@@ -178,7 +210,134 @@ jobs:
                   android:id="@+id/bottom_nav"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
+                  android:background="#0D1424"
+                  app:itemIconTint="#8A99B5"
+                  app:itemTextColor="#8A99B5"
+                  app:labelVisibilityMode="labeled"
                   app:menu="@menu/nav_menu" />
+          </LinearLayout>
+          EOF
+
+          cat > app/src/main/res/layout/fragment_notes.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:orientation="vertical"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:padding="16dp">
+              <LinearLayout
+                  android:orientation="horizontal"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:gravity="center_vertical">
+                  <EditText
+                      android:id="@+id/input"
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:hint="Новая заметка..."
+                      android:textColor="#F8FAFC"
+                      android:textColorHint="#8A99B5"
+                      android:background="@android:drawable/editbox_background_normal" />
+                  <Button
+                      android:id="@+id/add"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="+" />
+              </LinearLayout>
+              <LinearLayout
+                  android:orientation="horizontal"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:paddingTop="8dp">
+                  <Button android:id="@+id/photo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Фото" />
+                  <Button android:id="@+id/location" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Место" />
+                  <EditText
+                      android:id="@+id/search"
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:hint="Поиск..."
+                      android:textColor="#F8FAFC"
+                      android:textColorHint="#8A99B5" />
+              </LinearLayout>
+              <ScrollView
+                  android:layout_width="match_parent"
+                  android:layout_height="match_parent"
+                  android:paddingTop="12dp">
+                  <LinearLayout
+                      android:id="@+id/list"
+                      android:orientation="vertical"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content" />
+              </ScrollView>
+          </LinearLayout>
+          EOF
+
+          cat > app/src/main/res/layout/fragment_record.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:orientation="vertical"
+              android:gravity="center"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:padding="24dp">
+              <TextView
+                  android:id="@+id/timer"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="00:00"
+                  android:textSize="48sp"
+                  android:textColor="#F8FAFC" />
+              <TextView
+                  android:id="@+id/status"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="Готово к записи"
+                  android:textColor="#8A99B5"
+                  android:paddingTop="8dp" />
+              <com.google.android.material.button.MaterialButton
+                  android:id="@+id/record_btn"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="32dp"
+                  android:text="🎤 Записать"
+                  app:cornerRadius="32dp"
+                  xmlns:app="http://schemas.android.com/apk/res-auto" />
+          </LinearLayout>
+          EOF
+
+          cat > app/src/main/res/layout/fragment_settings.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:orientation="vertical"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:padding="24dp">
+              <TextView
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="Настройки"
+                  android:textSize="24sp"
+                  android:textColor="#F8FAFC" />
+              <Button
+                  android:id="@+id/set_password"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="16dp"
+                  android:text="Задать пароль шифрования" />
+              <Button
+                  android:id="@+id/clear_all"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="12dp"
+                  android:text="Очистить все заметки" />
+              <TextView
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="24dp"
+                  android:text="VoiceNote RU 10.0\nAES-256-GCM шифрование заметок.\nКамера и геолокация для каждой заметки."
+                  android:textColor="#8A99B5" />
           </LinearLayout>
           EOF
 
@@ -214,7 +373,6 @@ jobs:
                       android:name=".RecordingService"
                       android:exported="false"
                       android:foregroundServiceType="microphone" />
-                  <receiver android:name=".ReminderReceiver" android:exported="false" />
                   <provider
                       android:name="androidx.core.content.FileProvider"
                       android:authorities="${applicationId}.fileprovider"
@@ -226,29 +384,6 @@ jobs:
                   </provider>
               </application>
           </manifest>
-          EOF
-
-          cat > app/src/main/java/ru/voicenote/app/ReminderReceiver.kt << 'EOF'
-          package ru.voicenote.app
-
-          import android.app.NotificationManager
-          import android.content.BroadcastReceiver
-          import android.content.Context
-          import android.content.Intent
-          import androidx.core.app.NotificationCompat
-
-          class ReminderReceiver : BroadcastReceiver() {
-              override fun onReceive(context: Context, intent: Intent) {
-                  val text = intent.getStringExtra("text") ?: "Напоминание"
-                  val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                  val notification = NotificationCompat.Builder(context, "voicenote_channel")
-                      .setSmallIcon(android.R.drawable.ic_menu_edit)
-                      .setContentTitle("VoiceNote RU")
-                      .setContentText(text)
-                      .build()
-                  nm.notify(System.currentTimeMillis().toInt(), notification)
-              }
-          }
           EOF
 
           cat > app/src/main/java/ru/voicenote/app/CryptoManager.kt << 'EOF'
@@ -272,23 +407,18 @@ jobs:
               fun deriveKey(password: String, salt: ByteArray): SecretKey {
                   val spec = PBEKeySpec(password.toCharArray(), salt, ITERATIONS, KEY_LENGTH)
                   val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                  val bytes = factory.generateSecret(spec).encoded
-                  return SecretKeySpec(bytes, "AES")
+                  return SecretKeySpec(factory.generateSecret(spec).encoded, "AES")
               }
 
               fun generateSalt(): ByteArray {
-                  val salt = ByteArray(16)
-                  SecureRandom().nextBytes(salt)
-                  return salt
+                  val salt = ByteArray(16); SecureRandom().nextBytes(salt); return salt
               }
 
               fun encrypt(plain: ByteArray, key: SecretKey): ByteArray {
-                  val iv = ByteArray(12)
-                  SecureRandom().nextBytes(iv)
+                  val iv = ByteArray(12); SecureRandom().nextBytes(iv)
                   val cipher = Cipher.getInstance("AES/GCM/NoPadding")
                   cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG, iv))
-                  val enc = cipher.doFinal(plain)
-                  return iv + enc
+                  return iv + cipher.doFinal(plain)
               }
 
               fun decrypt(data: ByteArray, key: SecretKey): ByteArray {
@@ -299,7 +429,7 @@ jobs:
                   return cipher.doFinal(enc)
               }
 
-              fun savePassword(ctx: Context, password: String): Boolean {
+              fun savePassword(ctx: Context, password: String) {
                   val prefs = ctx.getSharedPreferences("crypto", Context.MODE_PRIVATE)
                   val salt = generateSalt()
                   val key = deriveKey(password, salt)
@@ -308,7 +438,6 @@ jobs:
                       .putString("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
                       .putString("verifier", Base64.encodeToString(verifier, Base64.NO_WRAP))
                       .apply()
-                  return true
               }
 
               fun getKey(ctx: Context, password: String): SecretKey? {
@@ -319,12 +448,11 @@ jobs:
                       val salt = Base64.decode(saltStr, Base64.NO_WRAP)
                       val key = deriveKey(password, salt)
                       val verifier = Base64.decode(verifierStr, Base64.NO_WRAP)
-                      val dec = decrypt(verifier, key)
-                      if (String(dec) == "ok") key else null
+                      if (String(decrypt(verifier, key)) == "ok") key else null
                   } catch (_: Exception) { null }
               }
 
-              fun isPasswordSet(ctx: Context): Boolean =
+              fun isPasswordSet(ctx: Context) =
                   ctx.getSharedPreferences("crypto", Context.MODE_PRIVATE).contains("salt")
           }
           EOF
@@ -343,16 +471,16 @@ jobs:
               var lon: String = "",
               var favorite: Boolean = false
           ) {
-              fun toJson(): JSONObject = JSONObject().apply {
+              fun toJson() = JSONObject().apply {
                   put("text", text); put("time", time)
                   put("audioPath", audioPath); put("photoPath", photoPath)
                   put("lat", lat); put("lon", lon); put("favorite", favorite)
               }
               companion object {
-                  fun fromJson(obj: JSONObject) = Note(
-                      obj.optString("text"), obj.optString("time"),
-                      obj.optString("audioPath"), obj.optString("photoPath"),
-                      obj.optString("lat"), obj.optString("lon"), obj.optBoolean("favorite")
+                  fun fromJson(o: JSONObject) = Note(
+                      o.optString("text"), o.optString("time"),
+                      o.optString("audioPath"), o.optString("photoPath"),
+                      o.optString("lat"), o.optString("lon"), o.optBoolean("favorite")
                   )
               }
           }
@@ -364,37 +492,35 @@ jobs:
           import android.content.Context
           import org.json.JSONArray
           import java.io.File
+          import javax.crypto.SecretKey
 
           class NotesStore(private val ctx: Context) {
-              private val file = File(ctx.filesDir, "notes.json")
-              private val encFile = File(ctx.filesDir, "notes.enc")
+              private val plain = File(ctx.filesDir, "notes.json")
+              private val enc = File(ctx.filesDir, "notes.enc")
 
-              fun load(key: javax.crypto.SecretKey?): MutableList<Note> {
+              fun load(key: SecretKey?): MutableList<Note> {
                   return try {
-                      if (key != null && encFile.exists()) {
-                          val dec = CryptoManager.decrypt(encFile.readBytes(), key)
-                          val arr = JSONArray(String(dec))
-                          val list = mutableListOf<Note>()
-                          for (i in 0 until arr.length()) list.add(Note.fromJson(arr.getJSONObject(i)))
-                          list
-                      } else if (file.exists()) {
-                          val arr = JSONArray(file.readText())
-                          val list = mutableListOf<Note>()
-                          for (i in 0 until arr.length()) list.add(Note.fromJson(arr.getJSONObject(i)))
-                          list
-                      } else mutableListOf()
+                      val text = when {
+                          key != null && enc.exists() -> String(CryptoManager.decrypt(enc.readBytes(), key))
+                          plain.exists() -> plain.readText()
+                          else -> "[]"
+                      }
+                      val arr = JSONArray(text)
+                      val list = mutableListOf<Note>()
+                      for (i in 0 until arr.length()) list.add(Note.fromJson(arr.getJSONObject(i)))
+                      list
                   } catch (_: Exception) { mutableListOf() }
               }
 
-              fun save(list: List<Note>, key: javax.crypto.SecretKey?) {
+              fun save(list: List<Note>, key: SecretKey?) {
                   val arr = JSONArray()
                   list.forEach { arr.put(it.toJson()) }
+                  val data = arr.toString().toByteArray()
                   if (key != null) {
-                      val enc = CryptoManager.encrypt(arr.toString().toByteArray(), key)
-                      encFile.writeBytes(enc)
-                      file.delete()
+                      enc.writeBytes(CryptoManager.encrypt(data, key))
+                      plain.delete()
                   } else {
-                      file.writeText(arr.toString())
+                      plain.writeBytes(data)
                   }
               }
           }
@@ -437,15 +563,10 @@ jobs:
               private fun startRecording() {
                   if (running) return
                   file = File(filesDir, "audio_${System.currentTimeMillis()}.wav")
-                  val sampleRate = 16000
-                  val minBuf = AudioRecord.getMinBufferSize(
-                      sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
-                  )
-                  val bufferSize = maxOf(minBuf, 3200)
-                  audioRecord = AudioRecord(
-                      MediaRecorder.AudioSource.MIC, sampleRate,
-                      AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufferSize
-                  )
+                  val sr = 16000
+                  val minBuf = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+                  val bufSize = maxOf(minBuf, 3200)
+                  audioRecord = AudioRecord(MediaRecorder.AudioSource.MIC, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize)
                   audioRecord?.startRecording()
                   running = true
 
@@ -459,20 +580,17 @@ jobs:
                   startForeground(1, notif, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
 
                   thread = thread {
-                      val pcm = ByteArray(bufferSize)
+                      val pcm = ByteArray(bufSize)
                       RandomAccessFile(file, "rw").use { raf ->
                           raf.setLength(0)
                           raf.write(ByteArray(44))
                           var total = 0L
                           while (running) {
                               val n = audioRecord?.read(pcm, 0, pcm.size) ?: -1
-                              if (n > 0) {
-                                  raf.write(pcm, 0, n)
-                                  total += n
-                              }
+                              if (n > 0) { raf.write(pcm, 0, n); total += n }
                           }
                           raf.seek(0)
-                          raf.write(wavHeader(total.toInt(), sampleRate))
+                          raf.write(wavHeader(total.toInt(), sr))
                       }
                   }
               }
@@ -483,21 +601,20 @@ jobs:
                   try { audioRecord?.release() } catch (_: Exception) {}
                   audioRecord = null
                   try { thread?.join(600) } catch (_: Exception) {}
-                  val intent = Intent(ACTION_DONE).putExtra(EXTRA_PATH, file?.absolutePath ?: "")
-                  sendBroadcast(intent)
+                  sendBroadcast(Intent(ACTION_DONE).putExtra(EXTRA_PATH, file?.absolutePath ?: ""))
                   stopForeground(STOP_FOREGROUND_REMOVE)
                   stopSelf()
               }
 
-              private fun wavHeader(dataSize: Int, sampleRate: Int): ByteArray {
-                  val byteRate = sampleRate * 16 / 8
-                  val buf = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
-                  buf.put("RIFF".toByteArray()); buf.putInt(36 + dataSize)
-                  buf.put("WAVE".toByteArray()); buf.put("fmt ".toByteArray())
-                  buf.putInt(16); buf.putShort(1); buf.putShort(1)
-                  buf.putInt(sampleRate); buf.putInt(byteRate); buf.putShort(2); buf.putShort(16)
-                  buf.put("data".toByteArray()); buf.putInt(dataSize)
-                  return buf.array()
+              private fun wavHeader(dataSize: Int, sr: Int): ByteArray {
+                  val byteRate = sr * 16 / 8
+                  val b = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+                  b.put("RIFF".toByteArray()); b.putInt(36 + dataSize)
+                  b.put("WAVE".toByteArray()); b.put("fmt ".toByteArray())
+                  b.putInt(16); b.putShort(1); b.putShort(1)
+                  b.putInt(sr); b.putInt(byteRate); b.putShort(2); b.putShort(16)
+                  b.put("data".toByteArray()); b.putInt(dataSize)
+                  return b.array()
               }
 
               private fun createChannel() {
@@ -515,12 +632,10 @@ jobs:
                   const val CHANNEL_ID = "rec_channel"
 
                   fun start(ctx: Context) {
-                      val i = Intent(ctx, RecordingService::class.java).setAction(ACTION_START)
-                      ctx.startForegroundService(i)
+                      ctx.startForegroundService(Intent(ctx, RecordingService::class.java).setAction(ACTION_START))
                   }
                   fun stop(ctx: Context) {
-                      val i = Intent(ctx, RecordingService::class.java).setAction(ACTION_STOP)
-                      ctx.startService(i)
+                      ctx.startService(Intent(ctx, RecordingService::class.java).setAction(ACTION_STOP))
                   }
               }
           }
@@ -578,15 +693,10 @@ jobs:
 
           import android.Manifest
           import android.app.AlertDialog
-          import android.content.Context
           import android.content.pm.PackageManager
-          import android.graphics.Color
-          import android.graphics.drawable.GradientDrawable
           import android.location.LocationManager
           import android.os.Bundle
-          import android.view.LayoutInflater
-          import android.view.View
-          import android.view.ViewGroup
+          import android.view.*
           import android.widget.*
           import androidx.activity.result.contract.ActivityResultContracts
           import androidx.core.content.ContextCompat
@@ -597,77 +707,58 @@ jobs:
           import java.util.*
 
           class NotesFragment : Fragment() {
-              private lateinit var listContainer: LinearLayout
               private lateinit var input: EditText
               private lateinit var search: EditText
+              private lateinit var list: LinearLayout
               private lateinit var store: NotesStore
               private var notes: MutableList<Note> = mutableListOf()
-              private var query = ""
               private var key: javax.crypto.SecretKey? = null
-
-              private val cameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-                  if (ok) {
-                      val n = Note(text = input.text.toString().trim(), time = now(), photoPath = lastPhoto?.absolutePath ?: "")
-                      notes.add(0, n); store.save(notes, key); input.setText(""); render()
-                  }
-              }
+              private var query = ""
               private var lastPhoto: File? = null
 
-              override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-                  val ctx = requireContext()
-                  store = NotesStore(ctx)
-                  if (CryptoManager.isPasswordSet(ctx)) {
-                      askPassword { k -> key = k; notes = store.load(key); render() }
-                  } else {
-                      notes = store.load(null)
+              private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+                  if (ok) {
+                      notes.add(0, Note(text = input.text.toString().trim(), time = now(), photoPath = lastPhoto?.absolutePath ?: ""))
+                      store.save(notes, key); input.setText(""); render()
                   }
-
-                  val root = LinearLayout(ctx).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(40, 30, 40, 30)
-                  }
-                  input = EditText(ctx).apply { hint = "Новая заметка..."; setPadding(24, 18, 24, 18) }
-                  val addBtn = Button(ctx).apply {
-                      text = "Добавить"
-                      setOnClickListener {
-                          val txt = input.text.toString().trim()
-                          if (txt.isNotEmpty()) {
-                              notes.add(0, Note(text = txt, time = now()))
-                              store.save(notes, key); input.setText(""); render()
-                          }
-                      }
-                  }
-                  val searchRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-                  search = EditText(ctx).apply {
-                      hint = "Поиск..."
-                      setPadding(24, 12, 24, 12)
-                      addTextChangedListener(object : android.text.TextWatcher {
-                          override fun beforeTextChanged(s: CharSequence?, p1: Int, p2: Int, p3: Int) {}
-                          override fun onTextChanged(s: CharSequence?, p1: Int, p2: Int, p3: Int) { query = s?.toString()?.lowercase() ?: ""; render() }
-                          override fun afterTextChanged(s: android.text.Editable?) {}
-                      })
-                  }
-                  searchRow.addView(search, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                  searchRow.addView(Button(ctx).apply { text = "Фото"; setOnClickListener { takePhoto() } })
-                  searchRow.addView(Button(ctx).apply { text = "Место"; setOnClickListener { attachLocation() } })
-
-                  listContainer = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-                  val scroll = ScrollView(ctx).apply { addView(listContainer) }
-                  root.addView(input); root.addView(addBtn); root.addView(searchRow); root.addView(scroll)
-                  render()
-                  return root
               }
 
-              private fun askPassword(onSuccess: (javax.crypto.SecretKey) -> Unit) {
-                  val ctx = requireContext()
-                  val ed = EditText(ctx).apply { hint = "Пароль"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
-                  AlertDialog.Builder(ctx)
-                      .setTitle("Введите пароль шифрования")
+              override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+                  val v = inflater.inflate(R.layout.fragment_notes, container, false)
+                  input = v.findViewById(R.id.input)
+                  search = v.findViewById(R.id.search)
+                  list = v.findViewById(R.id.list)
+                  store = NotesStore(requireContext())
+                  if (CryptoManager.isPasswordSet(requireContext())) askPassword()
+                  else { notes = store.load(null); render() }
+
+                  v.findViewById<Button>(R.id.add).setOnClickListener {
+                      val t = input.text.toString().trim()
+                      if (t.isNotEmpty()) {
+                          notes.add(0, Note(text = t, time = now()))
+                          store.save(notes, key); input.setText(""); render()
+                      }
+                  }
+                  v.findViewById<Button>(R.id.photo).setOnClickListener { takePhoto() }
+                  v.findViewById<Button>(R.id.location).setOnClickListener { attachLocation() }
+                  search.addTextChangedListener(object : android.text.TextWatcher {
+                      override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                      override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { query = s?.toString()?.lowercase() ?: ""; render() }
+                      override fun afterTextChanged(s: android.text.Editable?) {}
+                  })
+                  return v
+              }
+
+              private fun askPassword() {
+                  val ed = EditText(requireContext()).apply { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD; hint = "Пароль" }
+                  AlertDialog.Builder(requireContext())
+                      .setTitle("Введите пароль")
                       .setView(ed)
                       .setCancelable(false)
                       .setPositiveButton("OK") { _, _ ->
-                          val k = CryptoManager.getKey(ctx, ed.text.toString())
-                          if (k != null) onSuccess(k) else Toast.makeText(ctx, "Неверный пароль", Toast.LENGTH_SHORT).show()
+                          key = CryptoManager.getKey(requireContext(), ed.text.toString())
+                          if (key == null) Toast.makeText(requireContext(), "Неверный пароль", Toast.LENGTH_SHORT).show()
+                          else { notes = store.load(key); render() }
                       }.show()
               }
 
@@ -675,7 +766,7 @@ jobs:
                   val f = File(requireContext().filesDir, "photo_${System.currentTimeMillis()}.jpg")
                   lastPhoto = f
                   val uri = FileProvider.getUriForFile(requireContext(), requireContext().packageName + ".fileprovider", f)
-                  cameraLauncher.launch(uri)
+                  camera.launch(uri)
               }
 
               private fun attachLocation() {
@@ -694,29 +785,26 @@ jobs:
               private fun now() = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date())
 
               private fun render() {
-                  listContainer.removeAllViews()
+                  list.removeAllViews()
                   notes.filter { it.text.lowercase().contains(query) }.forEach { n ->
                       val card = LinearLayout(requireContext()).apply {
                           orientation = LinearLayout.VERTICAL
-                          setPadding(28, 22, 28, 22)
-                          background = GradientDrawable().apply {
-                              setColor(Color.parseColor("#121B30")); cornerRadius = 24f
-                              setStroke(2, Color.parseColor("#1E2A45"))
-                          }
+                          setPadding(28, 20, 28, 20)
+                          setBackgroundColor(android.graphics.Color.parseColor("#121B30"))
                       }
                       val meta = TextView(requireContext()).apply {
                           text = n.time + (if (n.lat.isNotBlank()) " · ${n.lat}, ${n.lon}" else "")
-                          setTextColor(Color.parseColor("#22D3EE")); textSize = 12f
+                          setTextColor(android.graphics.Color.parseColor("#22D3EE")); textSize = 12f
                       }
                       val body = TextView(requireContext()).apply {
                           text = if (n.text.isBlank()) "Голосовая заметка" else n.text
-                          setTextColor(Color.WHITE); textSize = 16f; setPadding(0, 8, 0, 0)
+                          setTextColor(android.graphics.Color.WHITE); textSize = 16f
                       }
                       val actions = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL }
                       if (n.audioPath.isNotBlank()) actions.addView(Button(requireContext()).apply { text = "▶"; setOnClickListener { play(n.audioPath) } })
                       actions.addView(Button(requireContext()).apply { text = "Удалить"; setOnClickListener { notes.remove(n); store.save(notes, key); render() } })
                       card.addView(meta); card.addView(body); card.addView(actions)
-                      listContainer.addView(card)
+                      list.addView(card)
                   }
               }
 
@@ -737,28 +825,24 @@ jobs:
           import android.view.LayoutInflater
           import android.view.View
           import android.view.ViewGroup
-          import android.widget.Button
-          import android.widget.LinearLayout
-          import android.widget.TextView
+          import android.widget.*
           import androidx.core.content.ContextCompat
           import androidx.fragment.app.Fragment
           import java.util.*
 
           class RecordFragment : Fragment() {
-              private lateinit var timerText: TextView
-              private lateinit var statusText: TextView
-              private var isRecording = false
+              private lateinit var timer: TextView
+              private lateinit var status: TextView
+              private var recording = false
               private val handler = Handler(Looper.getMainLooper())
-              private var seconds = 0
+              private var sec = 0
 
               override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-                  val ctx = requireContext()
-                  val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER; setPadding(40, 60, 40, 40) }
-                  timerText = TextView(ctx).apply { text = "00:00"; textSize = 44f; setTextColor(android.graphics.Color.WHITE) }
-                  statusText = TextView(ctx).apply { text = "Готово к записи"; setTextColor(android.graphics.Color.GRAY) }
-                  val btn = Button(ctx).apply { text = "🎤 Записать"; setOnClickListener { if (isRecording) stop() else start() } }
-                  root.addView(timerText); root.addView(statusText); root.addView(btn)
-                  return root
+                  val v = inflater.inflate(R.layout.fragment_record, container, false)
+                  timer = v.findViewById(R.id.timer)
+                  status = v.findViewById(R.id.status)
+                  v.findViewById<Button>(R.id.record_btn).setOnClickListener { if (recording) stop() else start() }
+                  return v
               }
 
               private fun start() {
@@ -767,14 +851,14 @@ jobs:
                       requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 30); return
                   }
                   RecordingService.start(ctx)
-                  isRecording = true
-                  statusText.text = "Идёт запись..."
-                  seconds = 0
+                  recording = true
+                  status.text = "Идёт запись..."
+                  sec = 0
                   handler.post(object : Runnable {
                       override fun run() {
-                          if (isRecording) {
-                              timerText.text = String.format(Locale.getDefault(), "%02d:%02d", seconds / 60, seconds % 60)
-                              seconds++
+                          if (recording) {
+                              timer.text = String.format(Locale.getDefault(), "%02d:%02d", sec / 60, sec % 60)
+                              sec++
                               handler.postDelayed(this, 1000)
                           }
                       }
@@ -783,8 +867,8 @@ jobs:
 
               private fun stop() {
                   RecordingService.stop(requireContext())
-                  isRecording = false
-                  statusText.text = "Остановлено"
+                  recording = false
+                  status.text = "Остановлено"
               }
 
               override fun onDestroyView() {
@@ -803,36 +887,24 @@ jobs:
           import android.view.LayoutInflater
           import android.view.View
           import android.view.ViewGroup
-          import android.widget.Button
-          import android.widget.EditText
-          import android.widget.LinearLayout
-          import android.widget.TextView
-          import android.widget.Toast
+          import android.widget.*
           import androidx.fragment.app.Fragment
 
           class SettingsFragment : Fragment() {
               override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-                  val ctx = requireContext()
-                  val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 30, 40, 30) }
-                  val title = TextView(ctx).apply { text = "Настройки"; textSize = 22f }
-                  val setPass = Button(ctx).apply {
-                      text = "Задать пароль шифрования"
-                      setOnClickListener {
-                          val ed = EditText(ctx).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; hint = "Пароль" }
-                          AlertDialog.Builder(ctx).setTitle("Новый пароль").setView(ed)
-                              .setPositiveButton("Сохранить") { _, _ ->
-                                  CryptoManager.savePassword(ctx, ed.text.toString())
-                                  Toast.makeText(ctx, "Пароль сохранён. Данные будут шифроваться.", Toast.LENGTH_LONG).show()
-                              }.setNegativeButton("Отмена", null).show()
-                      }
+                  val v = inflater.inflate(R.layout.fragment_settings, container, false)
+                  v.findViewById<Button>(R.id.set_password).setOnClickListener {
+                      val ed = EditText(requireContext()).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; hint = "Пароль" }
+                      AlertDialog.Builder(requireContext()).setTitle("Новый пароль").setView(ed)
+                          .setPositiveButton("Сохранить") { _, _ ->
+                              CryptoManager.savePassword(requireContext(), ed.text.toString())
+                              Toast.makeText(requireContext(), "Пароль сохранён", Toast.LENGTH_SHORT).show()
+                          }.setNegativeButton("Отмена", null).show()
                   }
-                  val clear = Button(ctx).apply {
-                      text = "Очистить все заметки"
-                      setOnClickListener { NotesStore(ctx).save(emptyList(), null) }
+                  v.findViewById<Button>(R.id.clear_all).setOnClickListener {
+                      NotesStore(requireContext()).save(emptyList(), null)
                   }
-                  val about = TextView(ctx).apply { text = "VoiceNote RU 8.0\nЛокальное AES-256-GCM шифрование заметок.\nДля синхронизации с Яндекс.Диском нужна отдельная настройка OAuth."; setPadding(0, 24, 0, 0) }
-                  root.addView(title); root.addView(setPass); root.addView(clear); root.addView(about)
-                  return root
+                  return v
               }
           }
           EOF
@@ -859,6 +931,6 @@ jobs:
       - name: Publish APK to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v8.0.${{ github.run_number }}
-          name: VoiceNote RU v8.0.${{ github.run_number }}
+          tag_name: v10.0.${{ github.run_number }}
+          name: VoiceNote RU v10.0.${{ github.run_number }}
           files: app/build/outputs/apk/release/app-release.apk
