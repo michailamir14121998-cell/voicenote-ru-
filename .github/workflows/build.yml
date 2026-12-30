@@ -657,7 +657,7 @@ jobs:
                   cornerRadius = dp(12).toFloat(); setColor(surface())
                   setStroke(dp(1), divider()) }
                 setPadding(dp(14), dp(12), dp(14), dp(12))
-                setTextColor(txt()); hintColor = muted() }
+                setTextColor(txt()); setHintTextColor(muted()) }
               AlertDialog.Builder(this).setTitle("Редактировать")
                 .setView(e).setPositiveButton("Сохранить") { _, _ ->
                   val i = notes.indexOfFirst { it.id == n.id }
@@ -894,7 +894,7 @@ jobs:
                   cornerRadius = dp(12).toFloat(); setColor(surface())
                   setStroke(dp(1), divider()) }
                 setPadding(dp(14), dp(12), dp(14), dp(12))
-                setTextColor(txt()); hintColor = muted() }
+                setTextColor(txt()); setHintTextColor(muted()) }
               w.addView(inp)
               AlertDialog.Builder(this).setTitle("🎨 Акцентный цвет").setView(w)
                 .setPositiveButton("Применить") { _, _ ->
@@ -912,7 +912,8 @@ jobs:
               val e = EditText(this).apply {
                 inputType = InputType.TYPE_CLASS_TEXT or
                   InputType.TYPE_TEXT_VARIATION_PASSWORD
-                hint = "Пароль" }
+                hint = "Пароль"
+                setHintTextColor(muted()) }
               AlertDialog.Builder(this).setTitle("Введите пароль").setView(e)
                 .setCancelable(false).setPositiveButton("OK") { _, _ ->
                   key = Crypto.getKey(this, e.text.toString())
@@ -1009,7 +1010,7 @@ jobs:
                   cornerRadius = dp(14).toFloat(); setColor(surface())
                   setStroke(dp(1), divider()) }
                 setPadding(dp(14), dp(10), dp(14), dp(10))
-                setTextColor(txt()); hintColor = muted()
+                setTextColor(txt()); setHintTextColor(muted())
                 addTextChangedListener(object : TextWatcher {
                   override fun afterTextChanged(s: Editable?) {
                     val q = s?.toString().orEmpty()
