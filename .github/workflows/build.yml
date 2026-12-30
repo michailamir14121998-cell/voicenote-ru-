@@ -50,7 +50,7 @@ jobs:
             "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
           fi
 
-          mkdir -p app/src/main/java/ru/voicenote/app app/src/main/res/values app/src/main/res/xml app/src/main/res/menu app/src/main/res/layout app/src/main/res/drawable app/src/main/res/anim
+          mkdir -p app/src/main/java/ru/voicenote/app app/src/main/res/values app/src/main/res/xml app/src/main/res/menu app/src/main/res/layout app/src/main/res/drawable
 
           cat > settings.gradle.kts << 'EOF'
           pluginManagement {
@@ -237,8 +237,7 @@ jobs:
                       android:layout_weight="1"
                       android:hint="Новая заметка..."
                       android:textColor="#F8FAFC"
-                      android:textColorHint="#8A99B5"
-                      android:background="@android:drawable/editbox_background_normal" />
+                      android:textColorHint="#8A99B5" />
                   <Button
                       android:id="@+id/add"
                       android:layout_width="wrap_content"
@@ -296,14 +295,12 @@ jobs:
                   android:text="Готово к записи"
                   android:textColor="#8A99B5"
                   android:paddingTop="8dp" />
-              <com.google.android.material.button.MaterialButton
+              <Button
                   android:id="@+id/record_btn"
                   android:layout_width="wrap_content"
                   android:layout_height="wrap_content"
                   android:layout_marginTop="32dp"
-                  android:text="🎤 Записать"
-                  app:cornerRadius="32dp"
-                  xmlns:app="http://schemas.android.com/apk/res-auto" />
+                  android:text="🎤 Записать" />
           </LinearLayout>
           EOF
 
@@ -693,18 +690,26 @@ jobs:
 
           import android.Manifest
           import android.app.AlertDialog
+          import android.content.Context
           import android.content.pm.PackageManager
           import android.location.LocationManager
           import android.os.Bundle
-          import android.view.*
-          import android.widget.*
+          import android.view.LayoutInflater
+          import android.view.View
+          import android.view.ViewGroup
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import android.widget.Toast
           import androidx.activity.result.contract.ActivityResultContracts
           import androidx.core.content.ContextCompat
           import androidx.core.content.FileProvider
           import androidx.fragment.app.Fragment
           import java.io.File
           import java.text.SimpleDateFormat
-          import java.util.*
+          import java.util.Date
+          import java.util.Locale
 
           class NotesFragment : Fragment() {
               private lateinit var input: EditText
@@ -825,10 +830,11 @@ jobs:
           import android.view.LayoutInflater
           import android.view.View
           import android.view.ViewGroup
-          import android.widget.*
+          import android.widget.Button
+          import android.widget.TextView
           import androidx.core.content.ContextCompat
           import androidx.fragment.app.Fragment
-          import java.util.*
+          import java.util.Locale
 
           class RecordFragment : Fragment() {
               private lateinit var timer: TextView
@@ -887,7 +893,9 @@ jobs:
           import android.view.LayoutInflater
           import android.view.View
           import android.view.ViewGroup
-          import android.widget.*
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.Toast
           import androidx.fragment.app.Fragment
 
           class SettingsFragment : Fragment() {
