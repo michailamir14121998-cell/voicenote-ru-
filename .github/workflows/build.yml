@@ -50,7 +50,7 @@ jobs:
             "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
           fi
 
-          mkdir -p app/src/main/java/ru/voicenote/app app/src/main/res/values app/src/main/res/xml app/src/main/res/layout app/src/main/res/drawable
+          mkdir -p app/src/main/java/ru/voicenote/app app/src/main/res/values app/src/main/res/xml
 
           cat > settings.gradle.kts << 'EOF'
           pluginManagement {
@@ -98,8 +98,8 @@ jobs:
                   applicationId = "ru.voicenote.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 20
-                  versionName = "12.1"
+                  versionCode = 22
+                  versionName = "12.3"
               }
 
               signingConfigs {
@@ -417,6 +417,7 @@ jobs:
           import android.os.Looper
           import android.text.InputType
           import android.view.Gravity
+          import android.view.View
           import android.view.ViewGroup
           import android.view.animation.AlphaAnimation
           import android.widget.*
@@ -436,7 +437,7 @@ jobs:
               private var darkTheme = true
               private var accent = Color.parseColor("#6366F1")
               private var fontSize = 16f
-              private var boldMode = 1 // 0 обычный, 1 жирный, 2 очень жирный
+              private var boldMode = 1
 
               private var recorder: AudioRecorder? = null
               private var recordFile: File? = null
@@ -460,9 +461,15 @@ jobs:
               private val timerHandler = Handler(Looper.getMainLooper())
               private var seconds = 0
 
-              private val audioPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) startRecording() else toast("Нужно разрешение на микрофон") }
-              private val locPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) attachLocation() else toast("Нужно разрешение на геолокацию") }
-              private val camPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) takePhoto() else toast("Нужно разрешение на камеру") }
+              private val audioPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                  if (granted) startRecording() else toast("Нужно разрешение на микрофон")
+              }
+              private val locPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                  if (granted) attachLocation() else toast("Нужно разрешение на геолокацию")
+              }
+              private val camPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                  if (granted) takePhoto() else toast("Нужно разрешение на камеру")
+              }
               private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
                   if (ok) {
                       draftPhotoPath = lastPhoto?.absolutePath ?: ""
@@ -744,12 +751,16 @@ jobs:
 
                       val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 8, 0, 0) }
                       if (n.audioPath.isNotBlank() && File(n.audioPath).exists()) {
-                          val playBtn = iconBtn("▶") { togglePlay(n.audioPath, it) }
+                          val playBtn = makeIconButton("▶", View.OnClickListener { v ->
+                              togglePlay(n.audioPath, v as TextView)
+                          })
                           actions.addView(playBtn)
                       }
-                      actions.addView(iconBtn("✎") { editNote(n) })
-                      actions.addView(iconBtn("➦") { shareNote(n) })
-                      actions.addView(iconBtn("🗑") { notes.remove(n); store.save(notes, key); renderNotes() })
+                      actions.addView(makeIconButton("✎", View.OnClickListener { editNote(n) }))
+                      actions.addView(makeIconButton("➦", View.OnClickListener { shareNote(n) }))
+                      actions.addView(makeIconButton("🗑", View.OnClickListener {
+                          notes.remove(n); store.save(notes, key); renderNotes()
+                      }))
 
                       cardView.addView(meta)
                       cardView.addView(bodyRow)
@@ -759,7 +770,7 @@ jobs:
                   }
               }
 
-              private fun iconBtn(icon: String, onClick: () -> Unit): TextView =
+              private fun makeIconButton(icon: String, listener: View.OnClickListener): TextView =
                   TextView(this).apply {
                       text = icon
                       textSize = 15f
@@ -770,7 +781,7 @@ jobs:
                           setColor(Color.argb(30, Color.red(accent), Color.green(accent), Color.blue(accent)))
                       }
                       layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply { setMargins(0, 0, 8, 0) }
-                      setOnClickListener { onClick() }
+                      setOnClickListener(listener)
                   }
 
               private fun editNote(n: Note) {
@@ -961,7 +972,7 @@ jobs:
                       notes.clear(); store.save(notes, null); renderNotes(); switchTab("notes")
                   })
                   val about = TextView(this).apply {
-                      text = "VoiceNote RU v12.1\nБиблиотека заметок.\nВсе данные хранятся на устройстве."
+                      text = "VoiceNote RU v12.3\nБиблиотека заметок.\nВсе данные хранятся на устройстве."
                       textSize = 12f
                       setTextColor(muted())
                       setPadding(0, 24, 0, 0)
@@ -1052,6 +1063,6 @@ jobs:
       - name: Publish APK to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v12.1.${{ github.run_number }}
-          name: VoiceNote RU v12.1.${{ github.run_number }}
+          tag_name: v12.3.${{ github.run_number }}
+          name: VoiceNote RU v12.3.${{ github.run_number }}
           files: app/build/outputs/apk/release/app-release.apk
